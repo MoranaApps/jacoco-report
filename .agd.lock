@@ -1,7 +1,7 @@
 # Written by agd. Commit it, and don't edit it by hand.
 agd-lock 1
-source agentic-defaults https://github.com/Zejnilovic/agentic-defaults.git 0.5.4
-commit agentic-defaults dd5488237619c7331ccbdafcc8afbf6fd231fe40
+source agentic-defaults https://github.com/Zejnilovic/agentic-defaults.git 0.6.0
+commit agentic-defaults e23166db463e19a4c2fa88d37d69354a24a6f981
 pack agentic-defaults copilot-hook
 pack agentic-defaults core
 pack agentic-defaults research
@@ -21,11 +21,14 @@ file agentic-defaults .claude/skills/context-md/template.md 71329d58f77de8140e23
 file agentic-defaults .claude/skills/debugging/SKILL.md 1276b8673e5f3f769722e246420e1b08082e3856
 file agentic-defaults .claude/skills/diagrams/SKILL.md e9a52a6a487142251a95c2d3d030183bf7218048
 file agentic-defaults .claude/skills/implementation/SKILL.md 46eab9a85233aa4d7348d59d5c1090b0fb240ebc
+file agentic-defaults .claude/skills/plan-task/SKILL.md 83b13739e9faac1f0524988c21ce609899187e34
 file agentic-defaults .claude/skills/project-profile/SKILL.md bf2a0eb668ec99f57ff47ed5d1b9b5cc9cd15022
 file agentic-defaults .claude/skills/project-scan/Makefile.template 768dac7abc2202bcbbd57e80da92452ebe99ab9b
 file agentic-defaults .claude/skills/project-scan/SKILL.md c19776d6ae3bcd7265de22bf6370c9ad33ed00ce
 file agentic-defaults .claude/skills/project-scan/survey.sh e43f3a645cacc1e7a4e21a4c306b8c67c1d18cd5
 file agentic-defaults .claude/skills/research/SKILL.md 57606d1571230a764947acbcf8127cf0dc581994
+file agentic-defaults .claude/skills/review-change/SKILL.md 3bf1ed49947f90e8bff1b4707646bbf6d761c103
+file agentic-defaults .claude/skills/run-plan/SKILL.md 8c6dfbb45e55168d5e5fc3a8cbca88606707b4e5
 file agentic-defaults .claude/skills/session-retro/SKILL.md e74ae7e08f986f49586ac220b21c6de4b75150c2
 file agentic-defaults .claude/skills/session-retro/stats.sh 9235ddd1352deeb43a9fc86eafaeb5c507fcf2ef
 file agentic-defaults .claude/skills/task-plans/SKILL.md acbbb6cdf8d53dca4bc808ffb74d15e4818222f3
@@ -34,5 +37,5 @@ file agentic-defaults .claude/skills/tdd/SKILL.md 4eee36c658346fd539877673769daf
 file agentic-defaults .github/hooks/context-check.json cec1cddfaaed0c46361b4d85ed74430be9016e66
 file agentic-defaults .local_context/.gitignore df90fb6a6b2efd527f157e12d77bc2a9b2df8267
 file agentic-defaults .local_context/README.md ec0170479c699722c702f300567bde2cc07e2058
-file agentic-defaults AGENTS.md cfcc65e0679818640dda7498857d07bf8818775c
+file agentic-defaults AGENTS.md 95496a1c4795bb7ed8ddd2f71d8f6e561a34ae33
 file agentic-defaults CLAUDE.md 43c994c2d3617f947bcb5adf1933e21dabe46bb5
