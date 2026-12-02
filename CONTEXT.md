@@ -89,6 +89,13 @@ and pass/fail are written back via `GITHUB_OUTPUT` and the process exit code.
   `complexity`, `method`, `clazz`), each a `Counter(missed, covered)` exposing `.coverage()` as a %.
   Both are `@dataclass`es (value equality, unhashable). `FileCoverage` positional order: `file_name`,
   `file_path`, then the six counters (kept by the `_FileLocation` base listed second in `FileCoverage`).
+  `FileCoverage.lines`: `dict[nr, LineCoverage]` (the `<line nr mi ci mb cb>` counters, frozen `LineCoverage`), set
+  only for changed files; `None` = line data unavailable (no `<line>` elements, or malformed). It is the 9th field,
+  after the six counters, and defaults to `None`. `counter_for_lines(metric, line_numbers: AbstractSet[int])` sums
+  `instruction` and `branch` over the given lines, counts `line` by JaCoCo's rule (covered when `ci > 0`, missed when
+  `ci == 0 and mi > 0`), and returns `None` for `complexity`, `method`, `class` or no line data. Lines without an
+  entry are skipped, so when none of the given lines has an entry the result is `Counter(0, 0)`, not `None`: a caller
+  handles zero totals itself. `lines` takes part in the dataclass value equality.
 - `ReportGroup` — a named set of path globs with optional per-group thresholds
   (`overall*changed*per-file`) and optional `baseline_paths`; a field falls back to
   `report-thresholds-default`, never to `global-thresholds`.
@@ -352,6 +359,12 @@ service is needed.
   wraps each module in a `<group>`, and groups can nest. `<group>` names are not used. A direct-children-only
   lookup finds no changed files in such reports, so the changed-file checks pass without checking anything.
   Fixture: `tests/data/report_aggregate/` (kept outside `test_project/`, which the self-test and snapshots scan).
+  Line data is read only for changed sources (the direct `<line>` children of `<sourcefile>`), once per source. Any
+  malformed `<line>` (missing or non-integer attribute, negative count, `nr < 1`, duplicate `nr`) makes that file's
+  `lines` `None` with one WARNING, never partial data; the counters are still parsed. A source with several keys
+  (workspace matches) shares one `lines` dict by reference between its `FileCoverage` entries: never mutate it.
+  Baseline reports go through the same parser, so their changed files get line data too; nothing reads `lines`
+  before F2.3 (#293).
 - Pylint's gate is zero messages: `.pylintrc` `fail-under=10`; CI runs pylint and uses its exit code, not a score.
 - `make lint`, `make format`, `make build` and the black step of `make check` take `$(git ls-files '*.py')`: a new
   untracked `.py` file is not linted, formatted or compiled until it is `git add`ed. pytest and `mypy .` still see it.

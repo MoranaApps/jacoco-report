@@ -3,6 +3,7 @@ import pytest
 from jacoco_report.model.file_coverage import FileCoverage
 from jacoco_report.model.coverage import Coverage
 from jacoco_report.model.counter import Counter
+from jacoco_report.model.line_coverage import LineCoverage
 
 
 @pytest.fixture
@@ -106,3 +107,67 @@ def test_not_equal_when_only_file_path_differs():
 
 def test_not_equal_to_coverage_with_same_counters():
     assert FileCoverage("n", "p", *_counters()) != Coverage(*_counters())
+
+
+# lines and counter_for_lines
+
+
+def _file_with_lines(lines):
+    instruction, branch, line, complexity, method, clazz = _counters()
+    return FileCoverage("n", "p", instruction, branch, line, complexity, method, clazz, lines=lines)
+
+
+def _sample_lines():
+    return {
+        # fully covered: ci > 0, mi == 0
+        5: LineCoverage(missed_instructions=0, covered_instructions=3, missed_branches=0, covered_branches=0),
+        # partly covered: ci > 0 and mi > 0, branches 1 of 2 covered
+        7: LineCoverage(missed_instructions=2, covered_instructions=2, missed_branches=1, covered_branches=1),
+        # missed: ci == 0, mi > 0
+        9: LineCoverage(missed_instructions=4, covered_instructions=0, missed_branches=2, covered_branches=0),
+        # neither: ci == 0 and mi == 0
+        11: LineCoverage(missed_instructions=0, covered_instructions=0, missed_branches=0, covered_branches=0),
+    }
+
+
+def test_lines_default_to_none():
+    assert FileCoverage("n", "p", *_counters()).lines is None
+
+
+def test_not_equal_when_only_lines_differ():
+    assert _file_with_lines(None) != _file_with_lines({})
+
+
+def test_counter_for_lines_is_none_without_line_data():
+    assert FileCoverage("n", "p", *_counters()).counter_for_lines("instruction", {5}) is None
+
+
+def test_counter_for_lines_instruction_sums_selected_lines():
+    file_coverage = _file_with_lines(_sample_lines())
+    assert file_coverage.counter_for_lines("instruction", frozenset({5, 7, 9})) == Counter(missed=6, covered=5)
+
+
+def test_counter_for_lines_branch_sums_selected_lines():
+    file_coverage = _file_with_lines(_sample_lines())
+    assert file_coverage.counter_for_lines("branch", frozenset({7, 9})) == Counter(missed=3, covered=1)
+
+
+def test_counter_for_lines_line_counts_jacoco_covered_and_missed_lines():
+    file_coverage = _file_with_lines(_sample_lines())
+    # 5 covered, 7 covered (partly covered line counts as covered), 9 missed, 11 neither
+    assert file_coverage.counter_for_lines("line", frozenset({5, 7, 9, 11})) == Counter(missed=1, covered=2)
+
+
+def test_counter_for_lines_line_ignores_line_numbers_without_entry():
+    file_coverage = _file_with_lines(_sample_lines())
+    assert file_coverage.counter_for_lines("line", frozenset({5, 6, 100})) == Counter(missed=0, covered=1)
+
+
+def test_counter_for_lines_empty_selection_is_zero():
+    file_coverage = _file_with_lines(_sample_lines())
+    assert file_coverage.counter_for_lines("instruction", frozenset()) == Counter(missed=0, covered=0)
+
+
+@pytest.mark.parametrize("metric_type", ["complexity", "method", "class", "unknown"])
+def test_counter_for_lines_is_none_for_metrics_without_line_mapping(metric_type):
+    assert _file_with_lines(_sample_lines()).counter_for_lines(metric_type, frozenset({5})) is None

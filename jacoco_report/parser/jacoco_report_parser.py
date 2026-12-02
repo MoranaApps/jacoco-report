@@ -9,6 +9,7 @@ from typing import Optional
 
 from jacoco_report.model.counter import Counter
 from jacoco_report.model.coverage import Coverage
+from jacoco_report.model.line_coverage import LineCoverage
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.model.file_coverage import FileCoverage
 
@@ -21,6 +22,69 @@ def _matches_changed_file(key: str, changed_file: str) -> bool:
 
 
 _BUILD_OUTPUT_DIRS = ("target", "build")
+
+_LINE_COUNT_ATTRIBUTES = ("mi", "ci", "mb", "cb")
+
+
+def _parse_line_element(element: ET.Element) -> tuple[int, LineCoverage]:
+    """
+    Parses one <line nr mi ci mb cb> element.
+
+    Raises:
+        KeyError: an attribute is missing (the KeyError's argument names it).
+        ValueError: an attribute is not an integer, a count is negative, or nr is below 1.
+    """
+
+    def read_count(name: str) -> int:
+        value = int(element.attrib[name])
+        if value < 0:
+            raise ValueError(f"negative {name} {value}")
+        return value
+
+    number = int(element.attrib["nr"])
+    if number < 1:
+        raise ValueError(f"nr {number} is below 1")
+    missed_instructions, covered_instructions, missed_branches, covered_branches = (
+        read_count(name) for name in _LINE_COUNT_ATTRIBUTES
+    )
+    return number, LineCoverage(
+        missed_instructions=missed_instructions,
+        covered_instructions=covered_instructions,
+        missed_branches=missed_branches,
+        covered_branches=covered_branches,
+    )
+
+
+def _parse_line_coverage(src_file: ET.Element, file_label: str) -> Optional[dict[int, LineCoverage]]:
+    """
+    Reads the direct <line> children of a <sourcefile>, keyed by nr.
+
+    Returns None when there are no <line> elements, or when any of them is malformed (a missing or non-integer
+    attribute, a negative count, nr below 1, or a duplicate nr): the whole file is then unavailable, never partial,
+    and one warning names the file and the reason.
+    """
+    line_elements = src_file.findall("line")
+    if not line_elements:
+        return None
+
+    lines: dict[int, LineCoverage] = {}
+    for element in line_elements:
+        try:
+            number, line = _parse_line_element(element)
+        except KeyError as missing:
+            problem = f"missing attribute {missing.args[0]}"
+        except ValueError as error:
+            problem = str(error)
+        else:
+            if number not in lines:
+                lines[number] = line
+                continue
+            problem = f"duplicate nr {number}"
+        logger.warning(
+            "Line data of '%s' in JaCoCo report is malformed (%s); line coverage unavailable.", file_label, problem
+        )
+        return None
+    return lines
 
 
 def _report_module_directory(report_path: str) -> Optional[str]:
@@ -241,8 +305,18 @@ class JaCoCoReportParser:
                     )
                     keys.append(relative_path)
 
+                changed_keys: list[str] = [
+                    key
+                    for key in keys
+                    if any(_matches_changed_file(key, changed_file) for changed_file in self._changed_files)
+                ]
+                # Line data is read once per source file, and only when one of its keys is a changed file.
+                lines: Optional[dict[int, LineCoverage]] = (
+                    _parse_line_coverage(src_file, relative_path) if changed_keys else None
+                )
+
                 for key in keys:
-                    if any(_matches_changed_file(key, changed_file) for changed_file in self._changed_files):
+                    if key in changed_keys:
                         logger.debug("File '%s' is in the list of changed files.", key)
                         file_coverage = FileCoverage(
                             file_path=file_path,
@@ -271,6 +345,7 @@ class JaCoCoReportParser:
                                 missed=self.__get_int(src_file, "CLASS", "missed"),
                                 covered=self.__get_int(src_file, "CLASS", "covered"),
                             ),
+                            lines=lines,
                         )
 
                         changed_files_stats[key] = file_coverage
