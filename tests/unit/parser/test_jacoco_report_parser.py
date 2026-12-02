@@ -1,12 +1,14 @@
 import logging
 import os
 import time
+from pathlib import Path
 
 import pytest
 from pytest_mock import MockerFixture
 
 from jacoco_report.parser.jacoco_report_parser import JaCoCoReportParser, _index_workspace_files
 from jacoco_report.model.counter import Counter
+from jacoco_report.model.line_coverage import LineCoverage
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 
 
@@ -499,3 +501,189 @@ def test_report_under_target_at_the_workspace_root_keeps_all_matches(tmp_path, m
     report_coverage = both_changed.parse(report_path)
 
     assert sorted(report_coverage.changed_files_coverage) == [_MODULE_A_UTIL, _MODULE_B_UTIL]
+
+
+# per-line coverage of changed files
+
+_ALL_COUNTERS = """
+        <counter type="INSTRUCTION" missed="1" covered="9"/>
+        <counter type="BRANCH" missed="0" covered="7"/>
+        <counter type="LINE" missed="2" covered="8"/>
+        <counter type="COMPLEXITY" missed="1" covered="9"/>
+        <counter type="METHOD" missed="4" covered="6"/>
+        <counter type="CLASS" missed="0" covered="5"/>
+"""
+
+
+def _write_line_report(path, line_elements: str, source_name: str = "Example.java") -> str:
+    content = f"""
+    <report name="Line Report">
+        <package name="com/example">
+            <sourcefile name="{source_name}">
+                {_ALL_COUNTERS}
+                {line_elements}
+            </sourcefile>
+        </package>
+        {_ALL_COUNTERS}
+    </report>
+    """
+    path.write_text(content)
+    return str(path)
+
+
+def test_changed_file_with_line_data_gets_line_coverage(tmp_path):
+    report_path = _write_line_report(
+        tmp_path / "jacoco.xml",
+        '<line nr="5" mi="0" ci="3" mb="0" cb="0"/>'
+        '<line nr="7" mi="2" ci="0" mb="1" cb="0"/>'
+        '<line nr="9" mi="1" ci="2" mb="0" cb="2"/>',
+    )
+    parser = JaCoCoReportParser(changed_files=["com/example/Example.java"])
+
+    file_coverage = parser.parse(report_path).changed_files_coverage["com/example/Example.java"]
+
+    assert file_coverage.lines == {
+        5: LineCoverage(missed_instructions=0, covered_instructions=3, missed_branches=0, covered_branches=0),
+        7: LineCoverage(missed_instructions=2, covered_instructions=0, missed_branches=1, covered_branches=0),
+        9: LineCoverage(missed_instructions=1, covered_instructions=2, missed_branches=0, covered_branches=2),
+    }
+
+
+def test_changed_file_without_line_elements_has_no_line_data(tmp_path):
+    report_path = _write_line_report(tmp_path / "jacoco.xml", "")
+    parser = JaCoCoReportParser(changed_files=["com/example/Example.java"])
+
+    file_coverage = parser.parse(report_path).changed_files_coverage["com/example/Example.java"]
+
+    assert file_coverage.lines is None
+    assert file_coverage.line == Counter(missed=2, covered=8)
+
+
+def test_nested_group_report_gives_line_data_to_changed_files(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    report_path = str(Path(__file__).resolve().parents[2] / "data" / "report_aggregate" / "jacoco.xml")
+    parser = JaCoCoReportParser(
+        changed_files=[
+            "com/example/aggregate/alpha/AlphaService.java",
+            "com/example/aggregate/beta/BetaRepository.java",
+        ]
+    )
+
+    changed = parser.parse(report_path).changed_files_coverage
+
+    assert set(changed) == {
+        "com/example/aggregate/alpha/AlphaService.java",
+        "com/example/aggregate/beta/BetaRepository.java",
+    }
+    assert changed["com/example/aggregate/alpha/AlphaService.java"].lines == {
+        5: LineCoverage(missed_instructions=0, covered_instructions=3, missed_branches=0, covered_branches=0),
+    }
+    assert changed["com/example/aggregate/beta/BetaRepository.java"].lines == {
+        7: LineCoverage(missed_instructions=0, covered_instructions=4, missed_branches=0, covered_branches=0),
+    }
+
+
+@pytest.mark.parametrize(
+    "line_elements",
+    [
+        pytest.param('<line nr="5" mi="0" ci="3" mb="0"/>', id="missing-attribute"),
+        pytest.param('<line nr="5" mi="0" ci="x" mb="0" cb="0"/>', id="non-integer"),
+        pytest.param('<line nr="5" mi="0" ci="-1" mb="0" cb="0"/>', id="negative-count"),
+        pytest.param('<line nr="0" mi="0" ci="1" mb="0" cb="0"/>', id="nr-below-one"),
+        pytest.param(
+            '<line nr="5" mi="0" ci="1" mb="0" cb="0"/><line nr="5" mi="0" ci="2" mb="0" cb="0"/>',
+            id="duplicate-nr",
+        ),
+    ],
+)
+def test_malformed_line_makes_line_data_unavailable_with_one_warning(tmp_path, caplog, line_elements):
+    report_path = _write_line_report(
+        tmp_path / "jacoco.xml",
+        '<line nr="3" mi="0" ci="1" mb="0" cb="0"/>' + line_elements,
+    )
+    parser = JaCoCoReportParser(changed_files=["com/example/Example.java"])
+
+    with caplog.at_level(logging.WARNING, logger="jacoco_report.parser.jacoco_report_parser"):
+        file_coverage = parser.parse(report_path).changed_files_coverage["com/example/Example.java"]
+
+    assert file_coverage.lines is None
+    assert file_coverage.instruction == Counter(missed=1, covered=9)
+    warnings = [record for record in caplog.records if record.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "com/example/Example.java" in warnings[0].getMessage()
+
+
+def _write_two_sourcefile_report(path, first_lines: str, second_lines: str) -> str:
+    """A report with two sourcefiles in package com/example: Example.java and Other.java."""
+    content = f"""
+    <report name="Two Files">
+        <package name="com/example">
+            <sourcefile name="Example.java">
+                {_ALL_COUNTERS}
+                {first_lines}
+            </sourcefile>
+            <sourcefile name="Other.java">
+                {_ALL_COUNTERS}
+                {second_lines}
+            </sourcefile>
+        </package>
+        {_ALL_COUNTERS}
+    </report>
+    """
+    path.write_text(content)
+    return str(path)
+
+
+def test_source_file_with_several_keys_is_read_once_and_warns_once(tmp_path, monkeypatch, caplog):
+    _write_util_sources(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    parser = JaCoCoReportParser(changed_files=[_MODULE_A_UTIL, _MODULE_B_UTIL])
+    report_path = tmp_path / "reports" / "jacoco.xml"
+    report_path.parent.mkdir()
+    _write_report(report_path, [("com/x", "Util.java")])
+    report_path.write_text(
+        report_path.read_text().replace("</sourcefile>", '<line nr="1" mi="0" ci="1"/></sourcefile>')
+    )
+
+    with caplog.at_level(logging.WARNING, logger="jacoco_report.parser.jacoco_report_parser"):
+        changed = parser.parse(str(report_path)).changed_files_coverage
+
+    assert set(changed) == {_MODULE_A_UTIL, _MODULE_B_UTIL}
+    assert changed[_MODULE_A_UTIL].lines is None
+    assert changed[_MODULE_B_UTIL].lines is None
+    warnings = [record for record in caplog.records if record.levelno == logging.WARNING]
+    assert len(warnings) == 1
+
+
+def test_source_file_with_several_keys_shares_its_line_data(tmp_path, monkeypatch):
+    _write_util_sources(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    parser = JaCoCoReportParser(changed_files=[_MODULE_A_UTIL, _MODULE_B_UTIL])
+    report_path = tmp_path / "reports" / "jacoco.xml"
+    report_path.parent.mkdir()
+    _write_report(report_path, [("com/x", "Util.java")])
+    report_path.write_text(
+        report_path.read_text().replace("</sourcefile>", '<line nr="1" mi="0" ci="1" mb="0" cb="0"/></sourcefile>')
+    )
+
+    changed = parser.parse(str(report_path)).changed_files_coverage
+
+    expected = {1: LineCoverage(missed_instructions=0, covered_instructions=1, missed_branches=0, covered_branches=0)}
+    assert changed[_MODULE_A_UTIL].lines == expected
+    assert changed[_MODULE_B_UTIL].lines == expected
+
+
+def test_malformed_line_in_an_unchanged_source_file_does_not_warn(tmp_path, caplog):
+    report_path = tmp_path / "jacoco.xml"
+    _write_two_sourcefile_report(
+        report_path,
+        first_lines="",
+        second_lines='<line nr="0" mi="0" ci="1" mb="0" cb="0"/>',
+    )
+    parser = JaCoCoReportParser(changed_files=["com/example/Example.java"])
+
+    with caplog.at_level(logging.WARNING, logger="jacoco_report.parser.jacoco_report_parser"):
+        changed = parser.parse(str(report_path)).changed_files_coverage
+
+    assert set(changed) == {"com/example/Example.java"}
+    assert [record for record in caplog.records if record.levelno == logging.WARNING] == []
