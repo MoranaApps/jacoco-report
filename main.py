@@ -18,6 +18,11 @@ def _delta_output(delta: Optional[float]) -> str:
     return "" if delta is None else str(delta)
 
 
+def _changed_lines_output(coverage: Optional[float]) -> str:
+    """Return the coverage-changed-lines output: empty when no changed line is measurable."""
+    return "" if coverage is None else str(coverage)
+
+
 def _verified_output(verified: Optional[bool]) -> str:
     """Return the baseline-verified output: empty when baseline-sha is not set, else 'true' or 'false'."""
     return "" if verified is None else str(verified).lower()
@@ -48,6 +53,7 @@ def run() -> None:
     set_action_output("coverage-changed-files", str(jr.total_changed_files_coverage))
     set_action_output("coverage-overall-passed", str(jr.total_overall_coverage_passed))
     set_action_output("coverage-changed-files-passed", str(jr.total_changed_files_coverage_passed))
+    set_action_output("coverage-changed-lines", _changed_lines_output(jr.total_changed_lines_coverage))
     set_action_output("coverage-overall-delta", _delta_output(jr.total_overall_coverage_delta))
     set_action_output("coverage-changed-files-delta", _delta_output(jr.total_changed_files_coverage_delta))
     set_action_output("baseline-verified", _verified_output(jr.baseline_verified))
@@ -58,6 +64,9 @@ def run() -> None:
     logger.debug("Action output 'coverage-changed-files' set to: %s", jr.total_changed_files_coverage)
     logger.debug("Action output 'coverage-overall-passed' set to: %s", jr.total_overall_coverage_passed)
     logger.debug("Action output 'coverage-changed-files-passed' set to: %s", jr.total_changed_files_coverage_passed)
+    logger.debug(
+        "Action output 'coverage-changed-lines' set to: %s", _changed_lines_output(jr.total_changed_lines_coverage)
+    )
     logger.debug("Action output 'coverage-overall-delta' set to: %s", jr.total_overall_coverage_delta)
     logger.debug("Action output 'coverage-changed-files-delta' set to: %s", jr.total_changed_files_coverage_delta)
     logger.debug("Action output 'baseline-verified' set to: %s", _verified_output(jr.baseline_verified))

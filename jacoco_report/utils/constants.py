@@ -49,6 +49,9 @@ OVERALL = "overall"
 CHANGED_FILES_AVERAGE = "changed-files-average"
 CHANGED_FILE = "changed-file"
 
+# Metrics with per-line counters, so a changed-lines coverage exists for them
+CHANGED_LINES_METRICS = frozenset({"instruction", "branch", "line"})
+
 # GitHub-injected metadata environment variables (no INPUT_ prefix)
 GITHUB_RUN_ID = "GITHUB_RUN_ID"
 # GITHUB_ACTION_REF is empty in composite action steps (actions/runner#2473), so the ref is parsed from this path

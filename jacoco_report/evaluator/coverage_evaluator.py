@@ -7,10 +7,13 @@ import logging
 from typing import Optional
 
 from jacoco_report.action_inputs import ActionInputs
+from jacoco_report.model.changed_lines_coverage import ChangedLinesCoverage
 from jacoco_report.model.counter import Counter
+from jacoco_report.model.file_coverage import FileCoverage
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
 from jacoco_report.model.report_group import ReportGroup
+from jacoco_report.utils.constants import CHANGED_LINES_METRICS
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +103,7 @@ class CoverageEvaluator:
                     changed_file_coverage.get_coverage_by_metric(m)
                 )
                 evaluated_coverage_report.avg_changed_files_coverage.append(mi, co)
+                self._add_changed_lines(evaluated_coverage_report, key, changed_file_coverage, m)
 
             # If report had changed files but none were added (all filtered), mark it
             if report.changed_files_coverage and not evaluated_coverage_report.changed_files_coverage_reached:
@@ -138,6 +142,7 @@ class CoverageEvaluator:
                     evaluated_coverage_group.changed_files_coverage_reached.update(
                         evaluated_report_coverage.changed_files_coverage_reached
                     )
+                    evaluated_coverage_group.changed_lines.merge(evaluated_report_coverage.changed_lines)
                     # Propagate the flag if any report had changed files that were filtered
                     if evaluated_report_coverage.had_changed_files_before_filtering:
                         evaluated_coverage_group.had_changed_files_before_filtering = True
@@ -170,6 +175,42 @@ class CoverageEvaluator:
 
         # review for violations
         self.review_violations()
+
+    @staticmethod
+    def _add_changed_lines(
+        evaluated_coverage: EvaluatedReportCoverage, key: str, file_coverage: FileCoverage, metric: str
+    ) -> None:
+        """
+        Adds one changed file to the changed-lines coverage of a report.
+
+        A file whose changed lines or line data are unknown is excluded. A metric without a per-line mapping
+        (complexity, method, class) adds nothing.
+
+        Parameters:
+            evaluated_coverage (EvaluatedReportCoverage): The report being evaluated
+            key (str): The changed file's key in the report
+            file_coverage (FileCoverage): The changed file
+            metric (str): The selected metric
+        """
+        if metric not in CHANGED_LINES_METRICS:
+            return
+        counter = file_coverage.changed_lines_counter(metric)
+        if counter is None:
+            evaluated_coverage.changed_lines.add_excluded(key)
+        else:
+            evaluated_coverage.changed_lines.add_file(key, counter)
+
+    def total_coverage_changed_lines(self) -> Optional[float]:
+        """
+        Returns the changed-lines coverage summed over all evaluated reports.
+
+        Returns:
+            float or None: None when no changed line is measurable for the selected metric
+        """
+        total = ChangedLinesCoverage()
+        for evaluated_report in self.evaluated_reports_coverage.values():
+            total.merge(evaluated_report.changed_lines)
+        return total.reached if total.measurable else None
 
     def review_violations(self) -> None:
         """

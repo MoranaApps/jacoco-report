@@ -38,7 +38,8 @@ digging through CI logs.
   `tests/data_baseline/`, incl. golden snapshot tests (`tests/integration/fixtures/`; `snapshot_baseline_*` pin the Δ
   columns) and a
   skip-unchanged × comment-level matrix; `tests/integration/live/` posts to a real PR (needs a GitHub
-  token, skipped on forks)
+  token, skipped on forks). Changed-lines fixtures: `tests/data/changed_lines/` and
+  `tests/data_baseline/changed_lines/` (outside `test_project/`), pinned by `snapshot_changed_lines*.md`.
 - `docs/inputs/*.md` — one doc per action-input group, linked from `README.md`
 - `.github/workflows/` — CI: static analysis & tests (incl. PR-only `context-check` and `self-test`,
   `actionlint` (lints every workflow file and its `run:` scripts), and `ci-result`, the aggregated `CI result`
@@ -96,11 +97,17 @@ and pass/fail are written back via `GITHUB_OUTPUT` and the process exit code.
   `ci == 0 and mi > 0`), and returns `None` for `complexity`, `method`, `class` or no line data. Lines without an
   entry are skipped, so when none of the given lines has an entry the result is `Counter(0, 0)`, not `None`: a caller
   handles zero totals itself. `lines` takes part in the dataclass value equality.
+  `FileCoverage.changed_lines: Optional[frozenset[int]]` (10th field, default `None` = unknown): the PR's added or
+  modified new-side lines of that file, set only by the parser (see Changed-lines coverage below).
+  `changed_lines_counter(metric)` = `counter_for_lines(metric, changed_lines)`, `None` when either input is `None`.
 - `ReportGroup` — a named set of path globs with optional per-group thresholds
   (`overall*changed*per-file`) and optional `baseline_paths`; a field falls back to
   `report-thresholds-default`, never to `global-thresholds`.
 - `EvaluatedReportCoverage` — a report or group after threshold evaluation: reached %, threshold,
-  pass/fail, per-changed-file pass map.
+  pass/fail, per-changed-file pass map, `changed_lines: ChangedLinesCoverage`.
+- `ChangedLinesCoverage` (`model/changed_lines_coverage.py`) — changed-lines coverage of a report, a group or the run:
+  `counter` (summed `Counter`), `files` (key → % for measurable files only), `excluded` (keys left out). `merge`,
+  `clone`, `to_dict`. `reached` = `counter.coverage()`; `measurable` = missed + covered > 0.
 - Two independent threshold passes: **global** (`global-thresholds`: overall + changed-files-average,
   one evaluation across all reports/groups) and **per-report/group** (`report-thresholds-default` →
   group override, adds a per-changed-file check). They never fall back into each other.
@@ -114,6 +121,11 @@ and pass/fail are written back via `GITHUB_OUTPUT` and the process exit code.
   `docs/inputs/*.md`.
 - No OpenAPI/schema files. The only external contract is the GitHub REST API (PR files, issue
   comments), consumed through `jacoco_report/utils/github.py`.
+
+- Changed-lines outputs (additive): action output `coverage-changed-lines` (`main._changed_lines_output`, `""` for
+  `None`). `reports-coverage` and `groups-coverage` entries have `changed_lines` = `ChangedLinesCoverage.to_dict()`:
+  `coverage_reached`, `coverage` (`missed`, `covered`), `files_coverage_reached` (key → %), `excluded_files` (keys).
+  Always present, zeros for unsupported metrics. No `delta` key for changed lines.
 
 ## Running it
 
@@ -151,10 +163,15 @@ service is needed.
   from `_threshold_range_errors`.
 - Pylint suppressions come in two forms only, each with a comment giving the reason: a global entry in `.pylintrc`'s
   `[MESSAGES CONTROL]` for a rule disabled by design project-wide, or a class-level `# pylint: disable=<message>` for a
-  single by-design exception (only `ActionInputs` → `too-many-public-methods`: one getter/validator per input).
+  single by-design exception: `ActionInputs` → `too-many-public-methods` (one getter/validator per input);
+  `JaCoCoReport` and `EvaluatedReportCoverage` → `too-many-instance-attributes` (see the attribute-limit bullet).
 - `too-many-arguments` is not suppressed (`max-args=8`; pylint doesn't count `self`). Values that travel together go
   in a frozen dataclass instead of separate parameters, e.g. `SummaryRow` (`reached`, `passed`, `threshold`), one row
   of the global summary table in `pr_comment_generator.py` (#271).
+- Tests that mock the PR's files patch `GitHub.get_pr_files` (not `get_pr_changed_files`), returning
+  `pr_files(names, lines=None)` (`tests/conftest.py`; lines unknown by default). Integration tests use
+  `mock_github_offline(mocker, changed_files, changed_lines=None)` (`tests/integration/helpers.py`): without
+  `changed_lines` each file has known lines that add nothing, so no changed-lines warning is raised.
 - `tests/` is excluded from pylint (`.pylintrc` `ignore-paths=tests`) and coverage
   (`omit = ["tests/*"]`), but not from mypy: `mypy .` (with `check_untyped_defs`) type-checks the tests
   too, so a patched method used as a mock needs a `cast(MagicMock, ...)` before `.call_args` and friends.
@@ -181,7 +198,7 @@ service is needed.
 - `JaCoCoReport.run()` delegates in order. `_scan_reports(report_groups, global-overall-scope)` owns the top-level
   scan: ungrouped runs scan `paths` (or `DEFAULT_PATHS`), grouped runs scan `paths` only for scope `all`, else `[]`.
   `run()` then exits with "No input JaCoCo xml file found" when the ungrouped scan is empty, **before**
-  `get_pr_changed_files` (that order is pinned by tests). `_parse_reports(parser, ...)` owns the per-group scan, the
+  `get_pr_files` (that order is pinned by tests). `_parse_reports(parser, ...)` owns the per-group scan, the
   dedup by report path (first group wins) and the scope-`all` ungrouped append; it returns
   `(report_files_coverage, ungrouped_reports)`. `_split_unchanged_reports(reports, skip_unchanged,
   evaluate_filtered_unchanged)` (static) returns `(kept, filtered_unchanged)` and logs one line per filtered report;
@@ -196,9 +213,9 @@ service is needed.
   `_collect_group_baseline_reports`: group inheritance of global `baseline-paths`, ambiguity skip, `[]` = disabled;
   called before the "Evaluating the coverage" log), the overall, results and baseline evaluators, fail-unchanged and
   `_apply_results`; it returns `(results evaluator, baseline evaluator)`. `run()` builds the `PRCommentGenerator` and
-  passes it to `_report_generator_result(generator)`. The parser is built once in `run()` from the changed files and
-  shared by the report and baseline parses. `run()` reads `report-groups` and `global-overall-scope` once and passes
-  them in.
+  passes it to `_report_generator_result(generator)`. The parser is built once in `run()` from the PR's file names and
+  changed lines, and shared by the report and baseline parses. `run()` reads `report-groups` and
+  `global-overall-scope` once and passes them in.
 - Baseline Δ has one source, `BaselineComparison(evaluator, bs_evaluator)` (`evaluator/baseline_comparison.py`, #288):
   the generator renders it (comment and job summary); `_apply_results` stores the global one in
   `JaCoCoReport.total_coverage_delta`, whose properties `main.py` writes to the outputs
@@ -282,8 +299,12 @@ service is needed.
   `threshold_checks`.
 - `run()` sits at the `too-many-locals` limit (`max-locals=20`, enabled; `self` counts): a new local there trips it,
   so new logic goes in a helper.
-- `CoverageEvaluator` and `JaCoCoReport` sit at the `too-many-instance-attributes` limit (`max-attributes=15`): a new
-  attribute trips it. `JaCoCoReport`'s Δ is one attribute, `total_coverage_delta: Optional[CoverageDelta]`;
+- `CoverageEvaluator` sits at the `too-many-instance-attributes` limit (`max-attributes=15`): a new attribute trips
+  it. `JaCoCoReport` and `EvaluatedReportCoverage` carry a class-level `# pylint: disable=too-many-instance-attributes`
+  with a reason comment: each is one record read together. Grouping the five `reached_threshold_*` flags was the
+  alternative (a larger refactor touching `main.py` and many tests). `JaCoCoReport`'s changed-lines value is one
+  attribute, `total_changed_lines_coverage: Optional[float]`. `JaCoCoReport`'s Δ is one attribute,
+  `total_coverage_delta: Optional[CoverageDelta]`;
   `total_overall_coverage_delta`/`total_changed_files_coverage_delta` are read-only properties over it (tests read
   them). Its other slot is `baseline_verified`.
   Its public result attributes are read by `PRCommentGenerator` and set directly by tests (`report_group_order`
@@ -336,6 +357,8 @@ service is needed.
   need no `CONTEXT.md` change. Owner merges bypass the ruleset (`bypass: always`), so the check gates Renovate
   auto-merge and contributors without bypass, not the owner. `support/2.1.x` is under the same ruleset and has
   no such job: after the swap, a PR to it without bypass waits forever, so add the job there before such a PR.
+- Changed-lines coverage is informational only: no threshold, no `fail-on-threshold` value, no gate. Changed-files
+  coverage keeps every threshold, output and JSON key unchanged.
 
 ## Invariants and gotchas
 
@@ -363,8 +386,29 @@ service is needed.
   malformed `<line>` (missing or non-integer attribute, negative count, `nr < 1`, duplicate `nr`) makes that file's
   `lines` `None` with one WARNING, never partial data; the counters are still parsed. A source with several keys
   (workspace matches) shares one `lines` dict by reference between its `FileCoverage` entries: never mutate it.
-  Baseline reports go through the same parser, so their changed files get line data too; nothing reads `lines`
-  before F2.3 (#293).
+  Baseline reports go through the same parser, so their changed files get line data too. `lines` is read only by
+  `changed_lines_counter`, which needs `changed_lines`; baseline changed files have none (see Changed-lines coverage).
+- Changed-lines coverage (`changed_lines`): the PR's added or modified lines that JaCoCo has line data for.
+  - Source: `GitHub.get_pr_files()` → `PullRequestFiles.changed_lines`; `run()` passes `filenames` and `changed_lines`
+    to `JaCoCoReportParser(changed_files, changed_lines)`. A parser built without a map gives `None` everywhere.
+  - Attach rule (`_pr_lines_for_key`): the PR files matching a changed key (`_matches_changed_file`) must be exactly
+    one, else `changed_lines` is `None`. That covers the `<package>/<sourcefile>` fallback matching several PR files
+    (a monorepo) and a PR file whose lines are unknown. Never a union: a union would score one XML entry against
+    another file's lines.
+  - Several changed keys of one `<sourcefile>` (an aggregate report not narrowed to a module, one XML entry for
+    two workspace copies that are both in the PR): every such key gets `changed_lines` `None`, since one XML entry
+    cannot be split per key. One changed key keeps the attach rule above.
+  - Baseline: every baseline parse passes `attach_changed_lines=False`, so baseline `changed_lines` is `None`: the
+    PR's new-side numbers mean nothing for the old file. The baseline evaluator computes the same values and nothing
+    reads them. No Δ for changed lines.
+  - Evaluator (`CoverageEvaluator._add_changed_lines`, in the per-file loop of `evaluate()`): only for
+    `CHANGED_LINES_METRICS`. `changed_lines_counter` is `None` → key in `excluded`; weight 0 → nothing; else
+    `files[key]` and the report's counter. Groups `merge` their reports. Global:
+    `CoverageEvaluator.total_coverage_changed_lines()` merges all reports on each call (not stored), `None` when not
+    measurable; `_apply_results` stores it in `JaCoCoReport.total_changed_lines_coverage`.
+  - Warning: `JaCoCoReport._warn_changed_lines_excluded` (in `_apply_results`), once per run, for the supported metrics
+    only: sorted unique excluded keys, first five, then `and N more`.
+  - Thresholds, `fail-on-threshold` and the gate do not read changed lines (no value for them yet).
 - Pylint's gate is zero messages: `.pylintrc` `fail-under=10`; CI runs pylint and uses its exit code, not a score.
 - `make lint`, `make format`, `make build` and the black step of `make check` take `$(git ls-files '*.py')`: a new
   untracked `.py` file is not linted, formatted or compiled until it is `git add`ed. pytest and `mypy .` still see it.
@@ -479,7 +523,7 @@ service is needed.
   changed-file links. github.com fallbacks apply only when unset or empty (local runs, tests). No hardcoded `Host`
   header. The "Generated by" link stays on github.com.
 - The PR number has one source: `ActionInputs.get_pr_number()`, resolved once in `JaCoCoReport.run()` and passed to
-  every GitHub call that needs it (`get_pr_changed_files`, `get_comments`, `add_comment`). Nothing reads `GITHUB_REF`,
+  every GitHub call that needs it (`get_pr_files`, `get_comments`, `add_comment`). Nothing reads `GITHUB_REF`,
   so changed files and the comment always come from the same PR.
 - `GitHub.get_pr_files()` (`utils/github.py`) returns `PullRequestFiles` (`model/pull_request_files.py`):
   `filenames` keeps every file, removed ones included, because the baseline reports go through the same
@@ -489,8 +533,8 @@ service is needed.
   content line, which shifts later numbers and lets a PR author forge a hunk header (tests pin both).
   Removed files are absent. No `patch`: `frozenset()` when `changes == 0` (pure rename or mode change), else
   `None` ("lines unknown", one INFO line per run). Reading `PR_FILES_CAP` (3000, the endpoint's cap) files or
-  more logs one WARNING that the list may be truncated. `get_pr_changed_files()` wraps it, and the orchestrator
-  still uses only the names; nothing evaluates `changed_lines` yet.
+  more logs one WARNING that the list may be truncated. `get_pr_changed_files()` wraps it for the names only; the run
+  does not call it. The orchestrator passes `filenames` and `changed_lines` to the parser.
 - `GitHub` (`utils/github.py`) passes `verify=<path>` per request, only when `ca-bundle` is set. Reason: requests lets
   `REQUESTS_CA_BUNDLE`/`CURL_CA_BUNDLE` override `session.verify` but not a per-request `verify`. Unset → no `verify`
   kwarg (tests pin the exact call args).
@@ -508,6 +552,16 @@ service is needed.
     result or outputs.
 - `pr_comment_generator.py` must stay under pylint's `max-module-lines=1000` (`.pylintrc`). Cut and body logic
   lives in `generator/report_body.py`; add new body/cut code there, not in `pr_comment_generator.py`.
+- Changed-lines in the comment and job summary (`pr_comment_generator.py`, `report_body.py`):
+  - Shown only when `metric` is in `CHANGED_LINES_METRICS` (`utils/constants.py`: `instruction`, `branch`, `line`).
+    Otherwise no column, no row, no note.
+  - Global table: a `**Changed Lines**` row at every level, `minimal` included (`_changed_lines_basic_row`); its
+    Threshold, Status and Δ cells are `—`. Groups and reports tables: a `Changed lines` column after `Coverage (O/Ch)`
+    (`_coverage_table`). Changed-files table: a `Changed lines` column after `Coverage`, per file.
+  - `—` = not measurable: the report/group has no weight, or the file is excluded or has no weight. `_NOT_MEASURED`.
+  - Excluded note: `excluded_files_note(paths)` and `split_excluded(note)` in `report_body.py`, a cuttable
+    `<details>` section (log header `EXCLUDED_LOG_HEADER`). Placed after the detail tables, before the ungrouped
+    warning. Shown only at levels with detail tables, when the visible reports have excluded files.
 - Gotcha: tests patch `MAX_COMMENT_LENGTH` / `MAX_SUMMARY_BYTES` on `jacoco_report.generator.report_body` and filter
   `caplog` by the logger name `jacoco_report.generator.report_body`. On `pr_comment_generator` the limits no longer
   exist (`monkeypatch.setattr` raises `AttributeError`), and a `caplog` set to its logger misses the cut logs.
@@ -526,15 +580,20 @@ service is needed.
     rules)` joins the parts with `keep` rows; `_log_cut(parts, keep, body, rules)` logs. `rules` is a frozen `CutRules`
     built by `comment_rules(summary_written, run_url)` or `summary_rules(run_url)`. Limits are read at call time.
   - Parts: head = title + basic table (+ "No rows match the selected comment level." when no detail table; never cut).
-    Cuttable sections, in order: detail tables (groups, reports, changed files), then the ungrouped-reports warning.
+    Cuttable sections, in order: detail tables (groups, reports, changed files), the changed-lines excluded-files note
+    (`split_excluded`), then the ungrouped-reports warning.
     Tail = metadata footer only. Joined by `\n\n`.
+  - Excluded-files note (`excluded_files_note`): each path is a code span (`_code_span`) whose backtick fence is one
+    longer than the path's longest backtick run, padded with a space when the path starts or ends with a backtick,
+    so a backtick in a path cannot end the span. Group and report names are not yet fenced this way.
   - Section shapes: table = 2 header lines + `|` rows; a table whose lines after the header are not all `|` rows is
     never cut. Ungrouped warning = frame before the `- ` items, the items, frame after (Hint, `</details>`); its frame
     stays even when all items are cut (the summary keeps the count).
   - Only rows are cut. Title, basic table, no-rows line and footer are always kept; the title stays first
     (`update-comment` finds the comment by `startswith(title)`).
   - Rows are kept in document order: the largest leading count across all sections that fits (binary search). No
-    ranking. Cut from the end: ungrouped items first, then changed-file rows, report rows, group rows. A row is never
+    ranking. Cut from the end: ungrouped items first, then excluded-note items, then changed-file rows, report rows,
+    group rows. A row is never
     split. A table with all rows cut is dropped with its header.
   - Names in rows (changed-file names, report names, group names, ungrouped-report paths) get `\r`/`\n` replaced by a
     space (`_single_line`), so each row is one line.

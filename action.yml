@@ -141,6 +141,9 @@ outputs:
   coverage-changed-files-passed:
     description: 'Coverage for changed files pass status. (True/False)'
     value: ${{ steps.jacoco-report-to-pr-comment.outputs.coverage-changed-files-passed }}
+  coverage-changed-lines:
+    description: 'Coverage percentage for the lines the pull request adds or modifies (instruction, branch or line metric). Empty when no changed line is measurable.'
+    value: ${{ steps.jacoco-report-to-pr-comment.outputs.coverage-changed-lines }}
   coverage-overall-delta:
     description: 'Change of the overall coverage against baseline-paths, in percentage points (e.g. -0.59). Empty without a matched baseline.'
     value: ${{ steps.jacoco-report-to-pr-comment.outputs.coverage-overall-delta }}

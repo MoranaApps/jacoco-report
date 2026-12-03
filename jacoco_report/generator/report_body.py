@@ -3,6 +3,7 @@ The report body: its parts, and the cut that keeps it within GitHub's size limit
 """
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import NamedTuple
 
@@ -18,6 +19,7 @@ GITHUB_SUMMARY_LIMIT = 1_048_576
 MAX_SUMMARY_BYTES = GITHUB_SUMMARY_LIMIT
 
 UNGROUPED_LOG_HEADER = "Reports not assigned to any group:"
+EXCLUDED_LOG_HEADER = "Changed files excluded from changed-lines coverage:"
 
 
 class Section(NamedTuple):
@@ -40,14 +42,47 @@ def split_table(section: str) -> Section:
     return Section("", lines, [], [], False)
 
 
-def split_ungrouped(warning: str) -> Section:
-    """Split the ungrouped-reports warning into its frame before the items, its `- ` items and the frame after."""
-    lines = warning.split("\n")
+def _split_item_list(text: str, log_header: str) -> Section:
+    """Split a warning frame into its lines before the `- ` items, the items and the lines after them."""
+    lines = text.split("\n")
     first = next((i for i, line in enumerate(lines) if line.startswith("- ")), len(lines))
     end = first
     while end < len(lines) and lines[end].startswith("- "):
         end += 1
-    return Section(UNGROUPED_LOG_HEADER, lines[:first], lines[first:end], lines[end:], True)
+    return Section(log_header, lines[:first], lines[first:end], lines[end:], True)
+
+
+def split_ungrouped(warning: str) -> Section:
+    """Split the ungrouped-reports warning into its frame before the items, its `- ` items and the frame after."""
+    return _split_item_list(warning, UNGROUPED_LOG_HEADER)
+
+
+def _code_span(text: str) -> str:
+    """
+    Wraps text in a Markdown code span whose fence is one backtick longer than the text's longest backtick run,
+    so no backtick in the text ends the span early. Pads with a space when the text starts or ends with a backtick.
+    """
+    longest_run = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * (longest_run + 1)
+    padding = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{fence}{padding}{text}{padding}{fence}"
+
+
+def excluded_files_note(paths: list[str]) -> str:
+    """The warning that names the changed files left out of the changed-lines coverage, one `- ` item per file."""
+    items = "\n".join(f"- {_code_span(path)}" for path in paths)
+    return (
+        f"<details><summary>⚠️ Warning: {len(paths)} changed file(s) not in changed-lines coverage</summary>\n\n"
+        "The following changed files are left out of the changed-lines coverage: their changed lines are unknown "
+        "(no patch from GitHub) or the JaCoCo report has no line data for them.\n"
+        f"{items}\n\n"
+        "</details>"
+    )
+
+
+def split_excluded(note: str) -> Section:
+    """Split the excluded-files note into its frame before the items, its `- ` items and the frame after."""
+    return _split_item_list(note, EXCLUDED_LOG_HEADER)
 
 
 @dataclass(frozen=True)

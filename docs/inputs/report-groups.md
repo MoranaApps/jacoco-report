@@ -102,15 +102,15 @@ and the Reports table:
 
 ```text
 | Metric (instruction) | Coverage | Threshold | Status |
-|…| ← Global summary (always present)
+|…| ← Global summary (always present; plus a Changed Lines row for instruction, line and branch)
 
-| Group   | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|…| ← Groups table (present only when report-groups is non-empty)
+| Group   | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|…| ← Groups table (present only when report-groups is non-empty; Changed lines only for instruction, line and branch)
 
-| Report  | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
+| Report  | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
 |…| ← Reports table
 
-| File Path | Coverage | Threshold | Status |
+| File Path | Coverage | Changed lines | Threshold | Status |
 |…| ← Changed-files table
 ```
 

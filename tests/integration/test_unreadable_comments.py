@@ -26,6 +26,7 @@ _EXPECTED_OUTPUTS = {
     "coverage-changed-files",
     "coverage-overall-passed",
     "coverage-changed-files-passed",
+    "coverage-changed-lines",
     "coverage-overall-delta",
     "coverage-changed-files-delta",
     "baseline-verified",

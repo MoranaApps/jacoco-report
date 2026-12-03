@@ -8,6 +8,7 @@ Automates the publication of JaCoCo coverage reports directly as comments in pul
 - [Motivation](#motivation)
 - [Quick Start](#quick-start)
 - [Usage](#usage)
+  - [Changed files and changed lines](#changed-files-and-changed-lines)
   - [Action Inputs](#action-inputs)
   - [Outputs](#outputs)
   - [Examples](#examples)
@@ -128,6 +129,27 @@ jobs:
 
 ---
 
+### Changed files and changed lines
+
+The comment and the outputs show two coverage numbers for the pull request:
+
+- **Changed files** (`coverage-changed-files`): the coverage of each file the PR touches, measured on the whole file.
+- **Changed lines** (`coverage-changed-lines`): the coverage of only the lines the PR adds or modifies. It shows how
+  well the new code is tested, whatever the rest of the file looks like. Lines that JaCoCo has no entry for (blank
+  lines, comments, declarations) are not counted.
+
+For example, a PR that changes 10 lines of a 1,000-line file can show `91.67%` for the changed file and `66.67%`
+for the changed lines.
+
+- Changed lines are computed for the `metric` values `instruction`, `branch` and `line`. With `complexity`, `method`
+  or `class`, the column is hidden and the output is empty.
+- Changed lines have no threshold and do not affect the exit code yet.
+- A changed file is left out of the changed-lines coverage, listed under a warning in the comment and logged as a
+  warning, when GitHub gives no patch for it (for example, a very large diff) or the JaCoCo report has no line data
+  for it.
+- When no changed line is measurable, the cell shows `—` and the output is empty.
+- With `baseline-paths`, changed lines have no Δ column; see [baseline-paths](docs/inputs/baseline-paths.md).
+
 ### Action Inputs
 
 Input values are passed to the action exactly as written: `$VAR`, `$(…)` and backticks are not expanded by the shell. To use a runner value or environment variable, write an expression such as `${{ github.workspace }}` or `${{ env.MY_VAR }}`. This changed in v3.4.0; see [section 8 of the migration guide](docs/v2-v3-migration-guide.md#8-input-values--no-longer-shell-expanded).
@@ -170,6 +192,9 @@ The following outputs are set by the JaCoCo GitHub Action:
 - `coverage-overall-passed`: A boolean indicating if overall code coverage meets the configured threshold. Example: `True`
 - `coverage-changed-files-passed`: A boolean indicating if changed-files average coverage
   meets the configured threshold. Example: `True`
+- `coverage-changed-lines`: The code coverage percentage for the lines the pull request adds or modifies. Empty when no
+  changed line is measurable, or when `metric` is `complexity`, `method` or `class`. See
+  [Changed files and changed lines](#changed-files-and-changed-lines). Example: `91.67`
 - `coverage-overall-delta`: The change of the overall coverage against
   [`baseline-paths`](docs/inputs/baseline-paths.md), in percentage points; negative when coverage dropped.
   Empty without a baseline, or when no report matched a baseline report. Example: `-0.59`
@@ -196,6 +221,12 @@ The following outputs are set by the JaCoCo GitHub Action:
           "changed_files_threshold": 70.0,
           "changed_files_coverage_reached": { "src/main/java/Foo.java": 82.5 },
           "per_changed_file_threshold": 70.0,
+          "changed_lines": {
+              "coverage_reached": 91.67,
+              "coverage": { "missed": 1, "covered": 11 },
+              "files_coverage_reached": { "src/main/java/Foo.java": 91.67 },
+              "excluded_files": []
+          },
           "delta": { "overall": -0.59, "changed_files": 1.25 }
       }
   }
@@ -217,7 +248,13 @@ The following outputs are set by the JaCoCo GitHub Action:
           "changed_files_passed": { "src/main/java/Foo.java": true },
           "changed_files_threshold": 70.0,
           "changed_files_coverage_reached": { "src/main/java/Foo.java": 82.5 },
-          "per_changed_file_threshold": 70.0
+          "per_changed_file_threshold": 70.0,
+          "changed_lines": {
+              "coverage_reached": 91.67,
+              "coverage": { "missed": 1, "covered": 11 },
+              "files_coverage_reached": { "src/main/java/Foo.java": 91.67 },
+              "excluded_files": []
+          }
       }
   }
   ```

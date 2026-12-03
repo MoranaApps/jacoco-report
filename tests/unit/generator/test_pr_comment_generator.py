@@ -132,7 +132,7 @@ def test_get_basic_table_with_baseline_renders_deltas(pr_comment_generator):
 def test_get_changed_files_table_without_baseline(pr_comment_generator):
     table = pr_comment_generator.generate_changed_files_table_without_baseline("✅", "❌")
     assert (
-        "| File Path | Coverage | Threshold | Status |\n|-----------|----------|-----------|--------|\n\nNo changed file in reports."
+        "| File Path | Coverage | Changed lines | Threshold | Status |\n|-----------|----------|-----------|-----------|--------|\n\nNo changed file in reports."
         in table
     )
 
@@ -140,7 +140,7 @@ def test_get_changed_files_table_without_baseline(pr_comment_generator):
 def test_get_changed_files_table_with_baseline(pr_comment_generator):
     table = pr_comment_generator.generate_changed_files_table_with_baseline("✅", "❌")
     assert (
-        "| File Path | Coverage | Threshold | Δ Coverage | Status |\n|-----------|----------|-----------|------------|--------|\n\nNo changed file in reports."
+        "| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |\n|-----------|----------|-----------|-----------|------------|--------|\n\nNo changed file in reports."
         in table
     )
 
@@ -220,9 +220,9 @@ def test_generate_changed_files_table_with_baseline(pr_comment_generator, mocker
     table = pr_comment_generator.generate_changed_files_table_with_baseline("✅", "❌")
 
     # Assert the table content
-    expected_table = """| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [file1.java](https://github.com/fake_repo/pull/1/files#diff-fakehash) | 80.0% | 0.0% | +10.0% | ✅ |"""
+    expected_table = """| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [file1.java](https://github.com/fake_repo/pull/1/files#diff-fakehash) | 80.0% | — | 0.0% | +10.0% | ✅ |"""
     assert table == expected_table
 
 
@@ -257,9 +257,9 @@ def test_generate_changed_files_table_with_baseline_no_evaluated_report_coverage
     table = pr_comment_generator.generate_changed_files_table_with_baseline("✅", "❌")
 
     # Assert the table content
-    expected_table = """| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [file1.java](https://github.com/fake_repo/pull/1/files#diff-fakehash) | 80.0% | 0.0% | 0.0% | ✅ |"""
+    expected_table = """| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [file1.java](https://github.com/fake_repo/pull/1/files#diff-fakehash) | 80.0% | — | 0.0% | 0.0% | ✅ |"""
     assert table == expected_table
 
 
@@ -292,9 +292,9 @@ def test_generate_changed_files_table_with_baseline_no_changed_file(pr_comment_g
     table = pr_comment_generator.generate_changed_files_table_with_baseline("✅", "❌")
 
     # Assert the table content
-    expected_table = """| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [file1.java](https://github.com/fake_repo/pull/1/files#diff-fakehash) | 80.0% | 0.0% | 0.0% | ✅ |"""
+    expected_table = """| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [file1.java](https://github.com/fake_repo/pull/1/files#diff-fakehash) | 80.0% | — | 0.0% | 0.0% | ✅ |"""
     assert table == expected_table
 
 
@@ -318,7 +318,7 @@ def test_get_groups_table_without_baseline(pr_comment_generator, mocker: MockerF
     table = pr_comment_generator.get_groups_table("✅", "❌")
 
     assert "| Group |" in table
-    assert "| `backend` | 85.0% / 80.0% | 75.0% / 70.0% | ✅/✅ |" in table
+    assert "| `backend` | 85.0% / 80.0% | — | 75.0% / 70.0% | ✅/✅ |" in table
 
 
 def test_get_groups_table_with_baseline(pr_comment_generator, mocker: MockerFixture):
@@ -356,7 +356,7 @@ def test_get_groups_table_with_baseline(pr_comment_generator, mocker: MockerFixt
     # diff_o = 85.0 - 80.0 = 5.0, diff_ch = 80.0 - 75.0 = 5.0
     assert "| Group |" in table
     assert "Δ Coverage" in table
-    assert "| `backend` | 85.0% / 80.0% | 75.0% / 70.0% | +5.0% / +5.0% | ✅/❌ |" in table
+    assert "| `backend` | 85.0% / 80.0% | — | 75.0% / 70.0% | +5.0% / +5.0% | ✅/❌ |" in table
 
 
 def test_reports_table_uses_group_thresholds_when_groups_configured(pr_comment_generator, mocker: MockerFixture):
@@ -1893,7 +1893,7 @@ def test_omitted_rows_are_logged_with_their_table_header(
 
     logged_rows = collections.Counter(_table_row_lines(caplog.text))
     assert logged_rows == omitted_rows
-    assert "| File Path | Coverage | Threshold | Status |" in caplog.text
+    assert "| File Path | Coverage | Changed lines | Threshold | Status |" in caplog.text
 
 
 def test_body_exactly_at_limit_is_unchanged_and_one_over_is_cut(
@@ -2027,8 +2027,8 @@ def test_cut_body_works_with_baseline_changed_files_table(pr_comment_generator, 
     body = _comment_body(pr_comment_generator, "full")
 
     assert len(body) <= 65_536
-    assert "| File Path | Coverage | Threshold | Δ Coverage | Status |" in body
-    assert _has_row_after_header(body, "| File Path | Coverage | Threshold | Δ Coverage | Status |")
+    assert "| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |" in body
+    assert _has_row_after_header(body, "| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |")
     assert "see the job log" in body
 
 

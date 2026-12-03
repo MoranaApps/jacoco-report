@@ -41,3 +41,15 @@ Style that a formatter or linter handles, personal preference, hypothetical futu
 Start with a one-line verdict: ship, ship after fixes, or needs rework. If there is a plan, list each Must as met or not met, with the evidence in a few words. Then list findings ranked most severe first, at most 10. For each, give `file:line`, what's wrong, a concrete scenario where it breaks, and the fix you suggest. If nothing is worth reporting, say so. An empty review is a valid result.
 
 If the change touches authentication, permissions, untrusted input, secrets, cryptography or dependencies, end by recommending a security review. When the profile is `(sensitive)`, also recommend one for changes to the data it names.
+
+## This project
+
+### Challenge approved changes, when there is a plan
+
+A user's approval during delivery settles a blocker at that moment; it is not a verdict on the finished work. Many small approvals can add up to drift from the long-term goals. In the final review of a plan, list every approved change the plan records (its user-dated Open questions, Decisions and Blockers, and each existing test edited) and check each against the final code:
+
+1. **Still needed**: the final code still depends on it. A later step may have made it unnecessary.
+2. **Smallest**: a narrower option exists now that the code is finished.
+3. **On course**: it fits the long-term goals: the ticket's Goal and acceptance criteria, the parent epic's goal and Decisions (`gh issue view <parent>`), the profile and versioned contract in `AGENTS.md` "This project", and the Key decisions in `CONTEXT.md`.
+
+Report each failing check as a finding, naming the approval it challenges. In the output, add a short "Approved changes" list after the Musts: each approval with `holds` or `challenge` and a few words of evidence.

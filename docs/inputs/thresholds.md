@@ -137,6 +137,8 @@ A float from 0 to 100, inclusive. Empty or whitespace-only means `0.0`. Other va
 - `report-thresholds-default` (and per-group `thresholds`) drive the per-report and per-group rows.
 - `fail-on-threshold` controls the exit code — a dimension can appear as ❌ in the comment
   without failing the action if it is not in the `fail-on-threshold` list.
+- Changed-lines coverage (the Changed lines column and row) has no threshold and no `fail-on-threshold` value yet, so
+  it never changes a status or the exit code. It is shown for information only.
 
 ## When to use which
 

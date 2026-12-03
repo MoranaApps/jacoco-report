@@ -17,12 +17,18 @@ teams that prefer text labels, alternative emoji, or need plain-text output.
 
 | Value | Counter |
 |-------|---------|
-| `instruction` | Bytecode instruction count (default) |
-| `line` | Source code line count |
-| `branch` | Branch count (if/else, switch) |
-| `complexity` | Cyclomatic complexity |
-| `method` | Method count |
-| `class` | Class count |
+| Value | Counter | Changed lines column |
+|-------|---------|:---:|
+| `instruction` | Bytecode instruction count (default) | ✅ |
+| `line` | Source code line count | ✅ |
+| `branch` | Branch count (if/else, switch) | ✅ |
+| `complexity` | Cyclomatic complexity | — |
+| `method` | Method count | — |
+| `class` | Class count | — |
+
+The changed-lines coverage (the lines the pull request adds or modifies) exists only for `instruction`, `line` and
+`branch`. With the other values, the comment has no Changed lines column or row and `coverage-changed-lines` is empty.
+See [Changed files and changed lines](../../README.md#changed-files-and-changed-lines).
 
 ### `pass-symbol` / `fail-symbol`
 
@@ -32,6 +38,7 @@ Any non-empty string. Examples: `✅`, `✔️`, `**Passed**`, `OK`, `❌`, `❗
 
 - `metric` changes the percentage values shown in all comment tables and used in threshold
   comparisons. The column header reflects the selected metric (e.g. `Metric (line)`).
+- `metric` does not change the changed-lines coverage, which is shown for `instruction`, `line` and `branch` only.
 - `pass-symbol` / `fail-symbol` appear in the **Status** column of every table row.
 
 ## Example

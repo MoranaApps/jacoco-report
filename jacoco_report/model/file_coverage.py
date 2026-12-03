@@ -31,9 +31,27 @@ class FileCoverage(Coverage, _FileLocation):
     A class that represents the coverage of a file
 
     lines: the per-line counters keyed by line number, or None when the line data is unavailable.
+    changed_lines: the line numbers the pull request adds or modifies in this file, or None when unknown
+    (no PR patch, a fallback key matching several PR files, or a baseline report).
     """
 
     lines: Optional[dict[int, LineCoverage]] = None
+    changed_lines: Optional[frozenset[int]] = None
+
+    def changed_lines_counter(self, metric_type: str) -> Optional[Counter]:
+        """
+        Returns the counter of the given metric summed over the changed lines of the pull request.
+
+        Parameters:
+            metric_type (str): The name of the metric (instruction, branch or line)
+
+        Returns:
+            Counter or None: None when the changed lines or the line data are unknown, or the metric has no
+            per-line mapping (see counter_for_lines)
+        """
+        if self.changed_lines is None:
+            return None
+        return self.counter_for_lines(metric_type, self.changed_lines)
 
     def counter_for_lines(self, metric_type: str, line_numbers: AbstractSet[int]) -> Optional[Counter]:
         """

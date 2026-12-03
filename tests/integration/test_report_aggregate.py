@@ -28,6 +28,8 @@ def test_report_aggregate_changed_file_is_evaluated(mocker: MockerFixture) -> No
     assert len(captured) == 1, f"Expected exactly one comment posted, got {len(captured)}.\nstdout:\n{result.stdout}"
     comment_body = captured[0]
     assert re.search(r"\| \*\*Changed Files\*\* \| 75\.0% \|", comment_body), comment_body
-    assert re.search(r"\| \[AlphaService\.java\]\([^)]*\) \| 75\.0% \| 80\.0% \| ❌ \|", comment_body), comment_body
+    assert re.search(
+        r"\| \[AlphaService\.java\]\([^)]*\) \| 75\.0% \| — \| 80\.0% \| ❌ \|", comment_body
+    ), comment_body
     assert "BetaRepository.java" not in comment_body
     assert result.exit_code != 0, "per-changed-file threshold (80%) must fail for AlphaService.java (75%)"

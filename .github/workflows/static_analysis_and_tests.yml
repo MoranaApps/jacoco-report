@@ -241,6 +241,7 @@ jobs:
           COVERAGE_CHANGED_FILES: ${{ steps.jacoco-report.outputs.coverage-changed-files }}
           COVERAGE_OVERALL_PASSED: ${{ steps.jacoco-report.outputs.coverage-overall-passed }}
           COVERAGE_CHANGED_FILES_PASSED: ${{ steps.jacoco-report.outputs.coverage-changed-files-passed }}
+          COVERAGE_CHANGED_LINES: ${{ steps.jacoco-report.outputs.coverage-changed-lines }}
           COVERAGE_OVERALL_DELTA: ${{ steps.jacoco-report.outputs.coverage-overall-delta }}
           COVERAGE_CHANGED_FILES_DELTA: ${{ steps.jacoco-report.outputs.coverage-changed-files-delta }}
           REPORTS_COVERAGE: ${{ steps.jacoco-report.outputs.reports-coverage }}
@@ -259,10 +260,12 @@ jobs:
           check coverage-changed-files 0.0 "$COVERAGE_CHANGED_FILES"
           check coverage-overall-passed True "$COVERAGE_OVERALL_PASSED"
           check coverage-changed-files-passed True "$COVERAGE_CHANGED_FILES_PASSED"
+          check coverage-changed-lines "" "$COVERAGE_CHANGED_LINES"
           check "reports-coverage entries" 8 "$(jq length <<< "$REPORTS_COVERAGE")"
           check groups-coverage '{}' "$(jq -c . <<< "$GROUPS_COVERAGE")"
           check coverage-overall-delta 4.85 "$COVERAGE_OVERALL_DELTA"
           check coverage-changed-files-delta 0.0 "$COVERAGE_CHANGED_FILES_DELTA"
+          check "reports-coverage entries with changed_lines" 8 "$(jq '[.[] | select(has("changed_lines"))] | length' <<< "$REPORTS_COVERAGE")"
           check "reports-coverage entries with delta" 4 "$(jq '[.[] | select(has("delta"))] | length' <<< "$REPORTS_COVERAGE")"
           check "Module Large Report delta" -4.17 "$(jq -r '.[] | select(.name == "Module Large Report") | .delta.overall' <<< "$REPORTS_COVERAGE")"
           check hostile-title-not-expanded absent "$(if [ -e "$RUNNER_TEMP/jacoco-pwned" ]; then echo present; else echo absent; fi)"
@@ -291,6 +294,7 @@ jobs:
           COVERAGE_CHANGED_FILES: ${{ steps.jacoco-report-summary.outputs.coverage-changed-files }}
           COVERAGE_OVERALL_PASSED: ${{ steps.jacoco-report-summary.outputs.coverage-overall-passed }}
           COVERAGE_CHANGED_FILES_PASSED: ${{ steps.jacoco-report-summary.outputs.coverage-changed-files-passed }}
+          COVERAGE_CHANGED_LINES: ${{ steps.jacoco-report-summary.outputs.coverage-changed-lines }}
           COVERAGE_OVERALL_DELTA: ${{ steps.jacoco-report-summary.outputs.coverage-overall-delta }}
           COVERAGE_CHANGED_FILES_DELTA: ${{ steps.jacoco-report-summary.outputs.coverage-changed-files-delta }}
           REPORTS_COVERAGE: ${{ steps.jacoco-report-summary.outputs.reports-coverage }}
@@ -313,6 +317,7 @@ jobs:
           check coverage-changed-files 0.0 "$COVERAGE_CHANGED_FILES"
           check coverage-overall-passed True "$COVERAGE_OVERALL_PASSED"
           check coverage-changed-files-passed True "$COVERAGE_CHANGED_FILES_PASSED"
+          check coverage-changed-lines "" "$COVERAGE_CHANGED_LINES"
           check "reports-coverage entries" 8 "$(jq length <<< "$REPORTS_COVERAGE")"
           check groups-coverage '{}' "$(jq -c . <<< "$GROUPS_COVERAGE")"
           check coverage-overall-delta '' "$COVERAGE_OVERALL_DELTA"
