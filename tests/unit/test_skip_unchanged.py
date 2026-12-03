@@ -23,6 +23,7 @@ from jacoco_report.model.counter import Counter
 from jacoco_report.model.file_coverage import FileCoverage
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.utils.enums import CommentLevelEnum
+from tests.conftest import pr_files
 
 # --- helpers ---
 
@@ -66,7 +67,7 @@ def _make_run_mocks(
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_repository", return_value="owner/repo")
 
     gh_mock = mocker.Mock()
-    gh_mock.get_pr_changed_files.return_value = ["src/Foo.java"]
+    gh_mock.get_pr_files.return_value = pr_files(["src/Foo.java"], {"src/Foo.java": frozenset()})
     gh_mock.get_comments.return_value = []
     mocker.patch("jacoco_report.jacoco_report.GitHub", return_value=gh_mock)
 
@@ -94,6 +95,8 @@ def _report_with_changes(name: str, make_report_file_coverage) -> ReportFileCove
         Counter(0, 10),
         Counter(0, 10),
         Counter(0, 10),
+        lines={},
+        changed_lines=frozenset(),
     )
     return make_report_file_coverage(path=f"{name}.xml", name=name, changed_files_coverage={"src/Foo.java": fc})
 
@@ -654,7 +657,7 @@ def test_operational_failure_marks_fail_unchanged_flag_false(mocker: MockerFixtu
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_fail_on_threshold", return_value=["fail-unchanged"])
 
     gh_mock = mocker.Mock()
-    gh_mock.get_pr_changed_files.return_value = None
+    gh_mock.get_pr_files.return_value = None
     mocker.patch("jacoco_report.jacoco_report.GitHub", return_value=gh_mock)
     mocker.patch.object(JaCoCoReport, "scan_jacoco_xml_files", return_value=["dummy.xml"])
 

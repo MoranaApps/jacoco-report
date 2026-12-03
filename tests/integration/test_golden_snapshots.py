@@ -10,12 +10,14 @@ To regenerate all snapshot files (e.g. after intentional output changes):
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
 import pytest
 from pytest_mock import MockerFixture
 
+import main as jacoco_main
 from tests.integration.helpers import (
     BASELINE_PROJECT_GLOB,
     DATA_DIR,
@@ -288,3 +290,82 @@ def test_ungrouped_reports_warning(mocker: MockerFixture) -> None:
     assert (
         "module_large" in comment_body or "module small" in comment_body
     ), "Expected ungrouped report name in warning section"
+
+
+# Changed lines scenario: Covered.java has known changed lines 10-15 (instruction 7 of 11, branch 1 of 4, line 3 of 4),
+# Excluded.java has line data in the XML but no PR patch, so it is excluded from the changed-lines coverage.
+_CHANGED_LINES_GLOB = str(DATA_DIR / "changed_lines" / "**" / "jacoco.xml")
+_CHANGED_LINES_BASELINE_GLOB = str(TESTS_DIR / "data_baseline" / "changed_lines" / "**" / "jacoco.xml")
+_CHANGED_LINES_FILES = ["com/example/changed/Covered.java", "com/example/changed/Excluded.java"]
+_CHANGED_LINES_BY_FILE = {
+    "com/example/changed/Covered.java": frozenset({10, 11, 12, 13, 14, 15}),
+    "com/example/changed/Excluded.java": None,
+}
+
+
+def _run_changed_lines(mocker: MockerFixture, **overrides: str):
+    """Run the action on the changed-lines scenario; return the comment, the outputs, the JSON outputs and the result."""
+    captured = mock_github_offline(mocker, _CHANGED_LINES_FILES, _CHANGED_LINES_BY_FILE)
+    set_output = mocker.spy(jacoco_main, "set_action_output")
+    set_output_text = mocker.spy(jacoco_main, "set_action_output_text")
+
+    result = capture_run(
+        make_env_base(
+            INPUT_PATHS=_CHANGED_LINES_GLOB,
+            INPUT_COMMENT_LEVEL="full",
+            INPUT_SKIP_UNCHANGED="false",
+            **overrides,
+        )
+    )
+
+    assert result.exit_code == 0, (
+        f"Action exited with code {result.exit_code}.\n" f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    )
+    assert len(captured) == 1, f"Expected exactly one comment posted, got {len(captured)}.\nstdout:\n{result.stdout}"
+    outputs = {call.args[0]: call.args[1] for call in set_output.call_args_list}
+    json_outputs = {call.args[0]: call.args[1] for call in set_output_text.call_args_list}
+    return captured[0], outputs, json_outputs, result
+
+
+def test_snapshot_changed_lines(mocker: MockerFixture) -> None:
+    """Full comment with changed-lines coverage: the Changed lines row, column and note, and the outputs."""
+    body, outputs, json_outputs, result = _run_changed_lines(mocker)
+
+    _assert_or_write_snapshot("changed_lines", body)
+    assert outputs["coverage-changed-lines"] == "63.64"
+    assert (
+        "Changed-lines coverage skipped 1 changed file(s) (lines unknown or no line data): "
+        "com/example/changed/Excluded.java."
+    ) in result.stdout
+    (report,) = json.loads(json_outputs["reports-coverage"]).values()
+    assert report["changed_lines"] == {
+        "coverage_reached": 63.64,
+        "coverage": {"missed": 4, "covered": 7},
+        "files_coverage_reached": {"com/example/changed/Covered.java": 63.64},
+        "excluded_files": ["com/example/changed/Excluded.java"],
+    }
+
+
+def test_snapshot_changed_lines_baseline(mocker: MockerFixture) -> None:
+    """With a baseline the changed lines have no Δ: the baseline reports never attach PR lines."""
+    body, outputs, json_outputs, _ = _run_changed_lines(mocker, INPUT_BASELINE_PATHS=_CHANGED_LINES_BASELINE_GLOB)
+
+    _assert_or_write_snapshot("changed_lines_baseline", body)
+    assert outputs["coverage-changed-lines"] == "63.64"
+    (report,) = json.loads(json_outputs["reports-coverage"]).values()
+    assert set(report["changed_lines"]) == {"coverage_reached", "coverage", "files_coverage_reached", "excluded_files"}
+    assert report["changed_lines"]["excluded_files"] == ["com/example/changed/Excluded.java"]
+
+
+@pytest.mark.parametrize(
+    ("metric", "expected"),
+    [
+        pytest.param("branch", "25.0", id="branch-1-of-4"),
+        pytest.param("line", "75.0", id="line-3-of-4"),
+        pytest.param("complexity", "", id="complexity-has-no-changed-lines"),
+    ],
+)
+def test_changed_lines_output_per_metric(mocker: MockerFixture, metric: str, expected: str) -> None:
+    _, outputs, _, _ = _run_changed_lines(mocker, INPUT_METRIC=metric)
+
+    assert outputs["coverage-changed-lines"] == expected

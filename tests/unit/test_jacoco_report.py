@@ -13,6 +13,7 @@ from jacoco_report.evaluator.coverage_evaluator import CoverageEvaluator
 from jacoco_report.model.counter import Counter
 from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
 from jacoco_report.utils.enums import CommentLevelEnum, FailOnThresholdEnum, MetricTypeEnum
+from tests.conftest import pr_files
 
 comment_no_data_no_baseline = """**JaCoCo Coverage Report**
 
@@ -20,13 +21,14 @@ comment_no_data_no_baseline = """**JaCoCo Coverage Report**
 |----------------------|----------|-----------|--------|
 | **Overall**       | 0.0% | 0.0% | ✅ |
 | **Changed Files** | 0.0% | 0.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module B Report` | 0.0% / 0.0% | 0.0% / 0.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module B Report` | 0.0% / 0.0% | — | 0.0% / 0.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
 
 No changed file in reports.
 
@@ -40,13 +42,14 @@ comment_no_data_with_baseline = """**JaCoCo Coverage Report**
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 0.0% | 0.0% | 0.0% | ✅ |
 | **Changed Files** | 0.0% | 0.0% | 0.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module B Report` | 0.0% / 0.0% | 0.0% / 0.0% | 0.0% / 0.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module B Report` | 0.0% / 0.0% | — | 0.0% / 0.0% | 0.0% / 0.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
 
 No changed file in reports.
 
@@ -68,6 +71,7 @@ comment_one_file_single_minimalist_instruction = """**Custom Title**
 |----------------------|----------|-----------|--------|
 | **Overall**       | 90.0% | 0.0% | ✅ |
 | **Changed Files** | 80.0% | 0.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
 ---
 *Event: `pull_request`*
@@ -79,6 +83,7 @@ comment_one_file_single_minimalist_line = """**Custom Title**
 |----------------------|----------|-----------|--------|
 | **Overall**       | 80.0% | 0.0% | ✅ |
 | **Changed Files** | 60.0% | 0.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
 ---
 *Event: `pull_request`*
@@ -90,6 +95,7 @@ comment_one_file_single_minimalist_branch = """**Custom Title**
 |----------------------|----------|-----------|--------|
 | **Overall**       | 75.0% | 0.0% | ✅ |
 | **Changed Files** | 0.0% | 0.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
 ---
 *Event: `pull_request`*
@@ -136,7 +142,8 @@ comment_single_minimalist_instruction = """**JaCoCo Coverage Report**
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.0% | 75.0% | ✅ |
-| **Changed Files** | 89.71% | 80.0% | ✅ |"""
+| **Changed Files** | 89.71% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |"""
 
 comment_single_minimalist_instruction_summary = """**JaCoCo Coverage Report**
 
@@ -144,25 +151,27 @@ comment_single_minimalist_instruction_summary = """**JaCoCo Coverage Report**
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.0% | 75.0% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | ✅/✅ |
-| `Module Small Report` | 97.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | ✅/✅ |"""
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `Module Small Report` | 97.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | ✅/✅ |"""
 
 comment_single_minimalist_instruction_with_bs = """**JaCoCo Coverage Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 75.0% | +4.5% | ✅ |
-| **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |"""
+| **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |
+| **Changed Lines** | — | — | — | — |"""
 
 comment_single_minimalist_instruction_with_bs_summary = """**JaCoCo Coverage Report**
 
@@ -170,18 +179,19 @@ comment_single_minimalist_instruction_with_bs_summary = """**JaCoCo Coverage Rep
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 75.0% | +4.5% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
-| `Module Small Report` | 97.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |"""
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
+| `Module Small Report` | 97.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |"""
 
 comment_more_files_single_summary_instruction_with_modules = """**JaCoCo Coverage Report**
 
@@ -189,6 +199,7 @@ comment_more_files_single_summary_instruction_with_modules = """**JaCoCo Coverag
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.0% | 75.0% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|
@@ -197,17 +208,17 @@ comment_more_files_single_summary_instruction_with_modules = """**JaCoCo Coverag
 | `module_large` | 91.33% / 90.0% | 20.0% / 91.0% | ✅/❌ |
 | `module small` | 97.0% / 0.0% | 29.0% / 37.0% | ✅/✅ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 20.0% / 91.0% | ✅/❌ |
-| `Module Small Report` | 97.0% / 0.0% | 29.0% / 37.0% | ✅/✅ |
-| `notification: API Module Report` | 95.0% / 0.0% | 22.0% / 60.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 22.0% / 60.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 22.0% / 60.0% | ✅/✅ |
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 21.0% / 59.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 21.0% / 59.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 21.0% / 59.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 21.0% / 59.0% | ✅/✅ |"""
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 20.0% / 91.0% | ✅/❌ |
+| `Module Small Report` | 97.0% / 0.0% | — | 29.0% / 37.0% | ✅/✅ |
+| `notification: API Module Report` | 95.0% / 0.0% | — | 22.0% / 60.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 22.0% / 60.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 22.0% / 60.0% | ✅/✅ |
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 21.0% / 59.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 21.0% / 59.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 21.0% / 59.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 21.0% / 59.0% | ✅/✅ |"""
 
 comment_more_files_single_summary_instruction_with_modules_with_bs = """**JaCoCo Coverage Report**
 
@@ -215,6 +226,7 @@ comment_more_files_single_summary_instruction_with_modules_with_bs = """**JaCoCo
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 75.0% | +4.5% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|---------------|
@@ -223,17 +235,17 @@ comment_more_files_single_summary_instruction_with_modules_with_bs = """**JaCoCo
 | `module_large` | 91.33% / 90.0% | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
 | `module small` | 97.0% / 0.0% | 29.0% / 37.0% | +97.0% / 0.0% | ✅/✅ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
-| `Module Small Report` | 97.0% / 0.0% | 29.0% / 37.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: API Module Report` | 95.0% / 0.0% | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 21.0% / 59.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 21.0% / 59.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |"""
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
+| `Module Small Report` | 97.0% / 0.0% | — | 29.0% / 37.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: API Module Report` | 95.0% / 0.0% | — | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 21.0% / 59.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 21.0% / 59.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |"""
 
 comment_more_files_single_summary_instruction_with_modules_no_module_thresholds = """**JaCoCo Coverage Report**
 
@@ -241,6 +253,7 @@ comment_more_files_single_summary_instruction_with_modules_no_module_thresholds 
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.0% | 75.0% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|
@@ -249,17 +262,17 @@ comment_more_files_single_summary_instruction_with_modules_no_module_thresholds 
 | `module_large` | 91.33% / 90.0% | 75.0% / 80.0% | ✅/✅ |
 | `module small` | 97.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | ✅/✅ |
-| `Module Small Report` | 97.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | ✅/✅ |"""
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `Module Small Report` | 97.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | ✅/✅ |"""
 
 comment_more_files_single_summary_instruction_with_modules_no_module_thresholds_with_bs = """**JaCoCo Coverage Report**
 
@@ -267,6 +280,7 @@ comment_more_files_single_summary_instruction_with_modules_no_module_thresholds_
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 75.0% | +4.5% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|---------------|
@@ -275,17 +289,17 @@ comment_more_files_single_summary_instruction_with_modules_no_module_thresholds_
 | `module_large` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
 | `module small` | 97.0% / 0.0% | 75.0% / 80.0% | +97.0% / 0.0% | ✅/✅ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
-| `Module Small Report` | 97.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |"""
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
+| `Module Small Report` | 97.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |"""
 
 comment_more_files_single_detailed_instruction_no_modules = """**JaCoCo Coverage Report**
 
@@ -293,24 +307,25 @@ comment_more_files_single_detailed_instruction_no_modules = """**JaCoCo Coverage
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.0% | 75.0% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | ✅/✅ |
-| `Module Small Report` | 97.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `Module Small Report` | 97.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | ✅ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | ✅ |
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | ✅ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | ✅ |
 
 ---
 *Event: `pull_request`*
@@ -322,24 +337,25 @@ comment_more_files_single_detailed_instruction_no_modules_with_bs = """**JaCoCo 
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 75.0% | +4.5% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
-| `Module Small Report` | 97.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
+| `Module Small Report` | 97.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | -5.0% | ✅ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | +8.0% | ✅ |
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | -5.0% | ✅ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | +8.0% | ✅ |
 
 ---
 *Event: `pull_request`*
@@ -351,6 +367,7 @@ comment_more_files_single_detailed_instruction_with_modules = """**JaCoCo Covera
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.0% | 75.0% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|
@@ -359,23 +376,23 @@ comment_more_files_single_detailed_instruction_with_modules = """**JaCoCo Covera
 | `module_large` | 91.33% / 90.0% | 20.0% / 91.0% | ✅/❌ |
 | `module small` | 97.0% / 0.0% | 29.0% / 37.0% | ✅/✅ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 20.0% / 91.0% | ✅/❌ |
-| `Module Small Report` | 97.0% / 0.0% | 29.0% / 37.0% | ✅/✅ |
-| `notification: API Module Report` | 95.0% / 0.0% | 22.0% / 60.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 22.0% / 60.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 22.0% / 60.0% | ✅/✅ |
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 21.0% / 59.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 21.0% / 59.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 21.0% / 59.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 21.0% / 59.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 20.0% / 91.0% | ✅/❌ |
+| `Module Small Report` | 97.0% / 0.0% | — | 29.0% / 37.0% | ✅/✅ |
+| `notification: API Module Report` | 95.0% / 0.0% | — | 22.0% / 60.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 22.0% / 60.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 22.0% / 60.0% | ✅/✅ |
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 21.0% / 59.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 21.0% / 59.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 21.0% / 59.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 21.0% / 59.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 90.5% | ❌ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 55.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 55.0% | ✅ |"""
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 90.5% | ❌ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 55.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 55.0% | ✅ |"""
 
 comment_more_files_single_detailed_instruction_with_modules_with_bs = """**JaCoCo Coverage Report**
 
@@ -383,6 +400,7 @@ comment_more_files_single_detailed_instruction_with_modules_with_bs = """**JaCoC
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 75.0% | +4.5% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|---------------|
@@ -391,23 +409,23 @@ comment_more_files_single_detailed_instruction_with_modules_with_bs = """**JaCoC
 | `module_large` | 91.33% / 90.0% | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
 | `module small` | 97.0% / 0.0% | 29.0% / 37.0% | +97.0% / 0.0% | ✅/✅ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
-| `Module Small Report` | 97.0% / 0.0% | 29.0% / 37.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: API Module Report` | 95.0% / 0.0% | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 21.0% / 59.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 21.0% / 59.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
+| `Module Small Report` | 97.0% / 0.0% | — | 29.0% / 37.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: API Module Report` | 95.0% / 0.0% | — | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 21.0% / 59.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 21.0% / 59.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 90.5% | -5.0% | ❌ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 55.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 55.0% | +8.0% | ✅ |"""
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 90.5% | -5.0% | ❌ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 55.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 55.0% | +8.0% | ✅ |"""
 
 comment_more_files_single_detailed_instruction_with_modules_with_bs_fail_module = """**JaCoCo Coverage Report**
 
@@ -415,23 +433,24 @@ comment_more_files_single_detailed_instruction_with_modules_with_bs_fail_module 
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 75.0% | +4.5% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|---------------|
 | `context/user-info` | 91.5% / 89.0% | 21.0% / 59.0% | +22.0% / +44.0% | ✅/✅ |
 | `module_large` | 91.33% / 90.0% | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 90.5% | -5.0% | ❌ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 55.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 55.0% | +8.0% | ✅ |"""
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 90.5% | -5.0% | ❌ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 55.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 55.0% | +8.0% | ✅ |"""
 
 comment_more_files_single_detailed_instruction_with_partial_modules_1 = """**JaCoCo Coverage Report**
 
@@ -439,23 +458,24 @@ comment_more_files_single_detailed_instruction_with_partial_modules_1 = """**JaC
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 75.0% | +4.5% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|---------------|
 | `context/user-info` | 91.5% / 89.0% | 21.0% / 59.0% | +22.0% / +44.0% | ✅/✅ |
 | `Unknown` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | -5.0% | ✅ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 55.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 55.0% | +8.0% | ✅ |"""
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | -5.0% | ✅ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 55.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 55.0% | +8.0% | ✅ |"""
 
 comment_more_files_single_detailed_instruction_with_partial_modules_2 = """**JaCoCo Coverage Report**
 
@@ -463,23 +483,24 @@ comment_more_files_single_detailed_instruction_with_partial_modules_2 = """**JaC
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 75.0% | +4.5% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|---------------|
 | `module_large` | 91.33% / 90.0% | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
 | `Unknown` | 91.5% / 89.0% | 75.0% / 80.0% | +22.0% / +44.0% | ✅/✅ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 90.5% | -5.0% | ❌ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | +8.0% | ✅ |"""
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 90.5% | -5.0% | ❌ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | +8.0% | ✅ |"""
 
 comment_more_files_single_detailed_instruction_with_partial_modules_3 = """**JaCoCo Coverage Report**
 
@@ -487,22 +508,23 @@ comment_more_files_single_detailed_instruction_with_partial_modules_3 = """**JaC
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 75.0% | +4.5% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|---------------|
 | `Unknown` | 91.4% / 89.71% | 75.0% / 80.0% | +6.3% / +9.0% | ✅/✅ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | -5.0% | ✅ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | +8.0% | ✅ |"""
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | -5.0% | ✅ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | +8.0% | ✅ |"""
 
 comment_more_files_single_detailed_instruction_with_modules_no_module_thresholds_not_skip_changed = """**JaCoCo Coverage Report**
 
@@ -510,6 +532,7 @@ comment_more_files_single_detailed_instruction_with_modules_no_module_thresholds
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.0% | 75.0% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|
@@ -518,23 +541,23 @@ comment_more_files_single_detailed_instruction_with_modules_no_module_thresholds
 | `module_large` | 91.33% / 90.0% | 75.0% / 80.0% | ✅/✅ |
 | `module small` | 97.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | ✅/✅ |
-| `Module Small Report` | 97.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `Module Small Report` | 97.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | ✅ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | ✅ |"""
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | ✅ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | ✅ |"""
 
 comment_more_files_single_detailed_instruction_with_modules_no_module_thresholds_not_skip_changed_with_bs = """**JaCoCo Coverage Report**
 
@@ -542,6 +565,7 @@ comment_more_files_single_detailed_instruction_with_modules_no_module_thresholds
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 75.0% | +4.5% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|---------------|
@@ -550,23 +574,23 @@ comment_more_files_single_detailed_instruction_with_modules_no_module_thresholds
 | `module_large` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
 | `module small` | 97.0% / 0.0% | 75.0% / 80.0% | +97.0% / 0.0% | ✅/✅ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
-| `Module Small Report` | 97.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
+| `Module Small Report` | 97.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | -5.0% | ✅ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | +8.0% | ✅ |"""
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | -5.0% | ✅ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | +8.0% | ✅ |"""
 
 comment_more_files_single_detailed_instruction_with_modules_no_module_thresholds_skip_changed = """**JaCoCo Coverage Report**
 
@@ -574,23 +598,24 @@ comment_more_files_single_detailed_instruction_with_modules_no_module_thresholds
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.0% | 75.0% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|
 | `context/user-info` | 91.5% / 89.0% | 75.0% / 80.0% | ✅/✅ |
 | `module_large` | 91.33% / 90.0% | 75.0% / 80.0% | ✅/✅ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | ✅ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | ✅ |"""
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | ✅ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | ✅ |"""
 
 comment_more_files_single_detailed_instruction_with_modules_no_module_thresholds_skip_changed_with_bs = """**JaCoCo Coverage Report**
 
@@ -598,23 +623,24 @@ comment_more_files_single_detailed_instruction_with_modules_no_module_thresholds
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 75.0% | +4.5% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|---------------|
 | `context/user-info` | 91.5% / 89.0% | 75.0% / 80.0% | +22.0% / +44.0% | ✅/✅ |
 | `module_large` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | -5.0% | ✅ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | +8.0% | ✅ |"""
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | -5.0% | ✅ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | +8.0% | ✅ |"""
 
 comment_multi_minimalist_instruction = [
     """**Report: user-info: API Module Report**
@@ -622,55 +648,64 @@ comment_multi_minimalist_instruction = [
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 95.0% | 75.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: Module Large Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.33% | 75.0% | ✅ |
-| **Changed Files** | 90.0% | 80.0% | ✅ |""",
+| **Changed Files** | 90.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: user-info: Implementation Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 88.0% | 75.0% | ✅ |
-| **Changed Files** | 88.0% | 80.0% | ✅ |""",
+| **Changed Files** | 88.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: notification: Client HTTP Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 90.0% | 75.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: Module Small Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 97.0% | 75.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: notification: Plugins Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.0% | 75.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: user-info:  Controller Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 93.0% | 75.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: user-info: Client HTTP Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 90.0% | 75.0% | ✅ |
-| **Changed Files** | 90.0% | 80.0% | ✅ |""",
+| **Changed Files** | 90.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: notification: API Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 95.0% | 75.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
 ]
 
 comment_multi_minimalist_instruction_with_bs = [
@@ -679,55 +714,64 @@ comment_multi_minimalist_instruction_with_bs = [
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.33% | 75.0% | -4.17% | ✅ |
-| **Changed Files** | 90.0% | 80.0% | -5.0% | ✅ |""",
+| **Changed Files** | 90.0% | 80.0% | -5.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: notification: Client HTTP Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 90.0% | 75.0% | +90.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: user-info: API Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 95.0% | 75.0% | 0.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: notification: API Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 95.0% | 75.0% | +95.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: user-info: Client HTTP Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 90.0% | 75.0% | +80.0% | ✅ |
-| **Changed Files** | 90.0% | 80.0% | +80.0% | ✅ |""",
+| **Changed Files** | 90.0% | 80.0% | +80.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: user-info: Implementation Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 88.0% | 75.0% | +8.0% | ✅ |
-| **Changed Files** | 88.0% | 80.0% | +8.0% | ✅ |""",
+| **Changed Files** | 88.0% | 80.0% | +8.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: notification: Plugins Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 75.0% | +92.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: user-info:  Controller Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 93.0% | 75.0% | +93.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: Module Small Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 97.0% | 75.0% | +97.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
 ]
 
 comment_multi_minimalist_instruction_skip = [
@@ -736,19 +780,22 @@ comment_multi_minimalist_instruction_skip = [
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.33% | 75.0% | ✅ |
-| **Changed Files** | 90.0% | 80.0% | ✅ |""",
+| **Changed Files** | 90.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: user-info: Implementation Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 88.0% | 75.0% | ✅ |
-| **Changed Files** | 88.0% | 80.0% | ✅ |""",
+| **Changed Files** | 88.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: user-info: Client HTTP Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 90.0% | 75.0% | ✅ |
-| **Changed Files** | 90.0% | 80.0% | ✅ |""",
+| **Changed Files** | 90.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
 ]
 
 comment_multi_minimalist_instruction_with_bs_skip = [
@@ -757,19 +804,22 @@ comment_multi_minimalist_instruction_with_bs_skip = [
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 90.0% | 75.0% | +80.0% | ✅ |
-| **Changed Files** | 90.0% | 80.0% | +80.0% | ✅ |""",
+| **Changed Files** | 90.0% | 80.0% | +80.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: user-info: Implementation Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 88.0% | 75.0% | +8.0% | ✅ |
-| **Changed Files** | 88.0% | 80.0% | +8.0% | ✅ |""",
+| **Changed Files** | 88.0% | 80.0% | +8.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: Module Large Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.33% | 75.0% | -4.17% | ✅ |
-| **Changed Files** | 90.0% | 80.0% | -5.0% | ✅ |""",
+| **Changed Files** | 90.0% | 80.0% | -5.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
 ]
 
 comment_multi_summary_instruction_with_modules = [
@@ -778,55 +828,64 @@ comment_multi_summary_instruction_with_modules = [
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 95.0% | 21.0% | ✅ |
-| **Changed Files** | 0.0% | 59.0% | ✅ |""",
+| **Changed Files** | 0.0% | 59.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: user-info:  Controller Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 93.0% | 21.0% | ✅ |
-| **Changed Files** | 0.0% | 59.0% | ✅ |""",
+| **Changed Files** | 0.0% | 59.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: user-info: Client HTTP Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 90.0% | 21.0% | ✅ |
-| **Changed Files** | 90.0% | 59.0% | ✅ |""",
+| **Changed Files** | 90.0% | 59.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: Module Small Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 97.0% | 29.0% | ✅ |
-| **Changed Files** | 0.0% | 37.0% | ✅ |""",
+| **Changed Files** | 0.0% | 37.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: user-info: Implementation Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 88.0% | 21.0% | ✅ |
-| **Changed Files** | 88.0% | 59.0% | ✅ |""",
+| **Changed Files** | 88.0% | 59.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: Module Large Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.33% | 20.0% | ✅ |
-| **Changed Files** | 90.0% | 91.0% | ❌ |""",
+| **Changed Files** | 90.0% | 91.0% | ❌ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: notification: API Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 95.0% | 22.0% | ✅ |
-| **Changed Files** | 0.0% | 60.0% | ✅ |""",
+| **Changed Files** | 0.0% | 60.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: notification: Client HTTP Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 90.0% | 22.0% | ✅ |
-| **Changed Files** | 0.0% | 60.0% | ✅ |""",
+| **Changed Files** | 0.0% | 60.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Report: notification: Plugins Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.0% | 22.0% | ✅ |
-| **Changed Files** | 0.0% | 60.0% | ✅ |""",
+| **Changed Files** | 0.0% | 60.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
 ]
 
 comment_multi_summary_instruction_with_modules_with_bs = [
@@ -835,55 +894,64 @@ comment_multi_summary_instruction_with_modules_with_bs = [
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 22.0% | +92.0% | ✅ |
-| **Changed Files** | 0.0% | 60.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 60.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: notification: Client HTTP Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 90.0% | 22.0% | +90.0% | ✅ |
-| **Changed Files** | 0.0% | 60.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 60.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: notification: API Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 95.0% | 22.0% | +95.0% | ✅ |
-| **Changed Files** | 0.0% | 60.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 60.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: Module Large Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.33% | 20.0% | -4.17% | ✅ |
-| **Changed Files** | 90.0% | 91.0% | -5.0% | ❌ |""",
+| **Changed Files** | 90.0% | 91.0% | -5.0% | ❌ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: user-info: API Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 95.0% | 21.0% | 0.0% | ✅ |
-| **Changed Files** | 0.0% | 59.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 59.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: user-info: Client HTTP Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 90.0% | 21.0% | +80.0% | ✅ |
-| **Changed Files** | 90.0% | 59.0% | +80.0% | ✅ |""",
+| **Changed Files** | 90.0% | 59.0% | +80.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: Module Small Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 97.0% | 29.0% | +97.0% | ✅ |
-| **Changed Files** | 0.0% | 37.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 37.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: user-info: Implementation Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 88.0% | 21.0% | +8.0% | ✅ |
-| **Changed Files** | 88.0% | 59.0% | +8.0% | ✅ |""",
+| **Changed Files** | 88.0% | 59.0% | +8.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Report: user-info:  Controller Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 93.0% | 21.0% | +93.0% | ✅ |
-| **Changed Files** | 0.0% | 59.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 59.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
 ]
 
 comment_multi_detailed_instruction_no_modules = [
@@ -893,29 +961,32 @@ comment_multi_detailed_instruction_no_modules = [
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.33% | 75.0% | ✅ |
 | **Changed Files** | 90.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | ✅ |""",
     """**Report: user-info: Implementation Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 88.0% | 75.0% | ✅ |
 | **Changed Files** | 88.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | ✅ |""",
     """**Report: Module Small Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 97.0% | 75.0% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
 
 No changed file in reports.""",
     """**Report: user-info: Client HTTP Module Report**
@@ -924,19 +995,21 @@ No changed file in reports.""",
 |----------------------|----------|-----------|--------|
 | **Overall**       | 90.0% | 75.0% | ✅ |
 | **Changed Files** | 90.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | ✅ |""",
     """**Report: user-info:  Controller Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 93.0% | 75.0% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
 
 No changed file in reports.""",
     """**Report: notification: Plugins Module Report**
@@ -945,9 +1018,10 @@ No changed file in reports.""",
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.0% | 75.0% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
 
 No changed file in reports.""",
     """**Report: user-info: API Module Report**
@@ -956,9 +1030,10 @@ No changed file in reports.""",
 |----------------------|----------|-----------|--------|
 | **Overall**       | 95.0% | 75.0% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
 
 No changed file in reports.""",
     """**Report: notification: Client HTTP Module Report**
@@ -967,9 +1042,10 @@ No changed file in reports.""",
 |----------------------|----------|-----------|--------|
 | **Overall**       | 90.0% | 75.0% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
 
 No changed file in reports.""",
     """**Report: notification: API Module Report**
@@ -978,9 +1054,10 @@ No changed file in reports.""",
 |----------------------|----------|-----------|--------|
 | **Overall**       | 95.0% | 75.0% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
 
 No changed file in reports.""",
 ]
@@ -1046,30 +1123,33 @@ comment_multi_detailed_instruction_with_modules_report_1 = [
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 88.0% | 21.0% | +8.0% | ✅ |
 | **Changed Files** | 88.0% | 59.0% | +8.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 55.0% | +8.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 55.0% | +8.0% | ✅ |""",
     """**Report: Module Large Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.33% | 75.0% | -4.17% | ✅ |
 | **Changed Files** | 90.0% | 80.0% | -5.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | -5.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | -5.0% | ✅ |""",
     """**Report: user-info: Client HTTP Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 90.0% | 21.0% | +80.0% | ✅ |
 | **Changed Files** | 90.0% | 59.0% | +80.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 55.0% | +80.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 55.0% | +80.0% | ✅ |""",
 ]
 
 comment_multi_detailed_instruction_with_modules_no_module_thresholds_not_skip_changed = [
@@ -1115,15 +1195,16 @@ comment_module_detailed_instruction_with_modules_with_bs = [
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.33% | 22.0% | +92.33% | ✅ |
 | **Changed Files** | 0.0% | 60.0% | 0.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `notification: API Module Report` | 95.0% / 0.0% | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `notification: API Module Report` | 95.0% / 0.0% | — | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 22.0% / 60.0% | 0.0% / 0.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
 
 No changed file in reports.""",
     """**Module: context/user-info**
@@ -1132,45 +1213,48 @@ No changed file in reports.""",
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.5% | 21.0% | +22.0% | ✅ |
 | **Changed Files** | 89.0% | 59.0% | +44.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 21.0% / 59.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 21.0% / 59.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 21.0% / 59.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 21.0% / 59.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 55.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 55.0% | +8.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 55.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 55.0% | +8.0% | ✅ |""",
     """**Module: module_large**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.33% | 20.0% | -4.17% | ✅ |
 | **Changed Files** | 90.0% | 91.0% | -5.0% | ❌ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 90.5% | -5.0% | ❌ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 90.5% | -5.0% | ❌ |""",
     """**Module: module small**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 97.0% | 29.0% | +97.0% | ✅ |
 | **Changed Files** | 0.0% | 37.0% | 0.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Small Report` | 97.0% / 0.0% | 29.0% / 37.0% | 0.0% / 0.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Small Report` | 97.0% / 0.0% | — | 29.0% / 37.0% | 0.0% / 0.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
 
 No changed file in reports.""",
 ]
@@ -1182,30 +1266,32 @@ comment_module_detailed_instruction_with_modules_with_bs_fail_non_changed_module
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.5% | 21.0% | +22.0% | ✅ |
 | **Changed Files** | 89.0% | 59.0% | +44.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 55.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 55.0% | +8.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 55.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 55.0% | +8.0% | ✅ |""",
     """**Module: module_large**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.33% | 20.0% | -4.17% | ✅ |
 | **Changed Files** | 90.0% | 91.0% | -5.0% | ❌ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 90.5% | -5.0% | ❌ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 90.5% | -5.0% | ❌ |""",
 ]
 
 comment_module_detailed_instruction_with_modules_with_bs_partial_modules_report_2 = [
@@ -1215,30 +1301,32 @@ comment_module_detailed_instruction_with_modules_with_bs_partial_modules_report_
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.5% | 75.0% | +22.0% | ✅ |
 | **Changed Files** | 89.0% | 80.0% | +44.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | +8.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | +8.0% | ✅ |""",
     """**Module: module_large**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.33% | 20.0% | -4.17% | ✅ |
 | **Changed Files** | 90.0% | 91.0% | -5.0% | ❌ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 90.5% | -5.0% | ❌ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 90.5% | -5.0% | ❌ |""",
 ]
 
 comment_module_detailed_instruction_with_modules_with_bs_partial_modules_report_3 = [
@@ -1248,18 +1336,19 @@ comment_module_detailed_instruction_with_modules_with_bs_partial_modules_report_
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.4% | 75.0% | +6.3% | ✅ |
 | **Changed Files** | 89.71% | 80.0% | +9.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | -5.0% | ✅ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | +8.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | -5.0% | ✅ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | +8.0% | ✅ |""",
 ]
 
 comment_single_detailed_none_changed_files_in_report = """**JaCoCo Coverage Report**
@@ -1268,19 +1357,20 @@ comment_single_detailed_none_changed_files_in_report = """**JaCoCo Coverage Repo
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.0% | 75.0% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|
 
 No changed file in reports.
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
 
 No changed file in reports.
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
 
 No changed file in reports."""
 
@@ -1302,24 +1392,25 @@ comment_single_detailed_two_changed_files_in_report = """**JaCoCo Coverage Repor
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.0% | 75.0% | ✅ |
 | **Changed Files** | 89.98% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
 | Module | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
 |--------|-----------------|------------------|---------------|
 | `context/user-info` | 91.5% / 89.0% | 21.0% / 59.0% | ✅/✅ |
 | `module_large` | 91.33% / 90.25% | 20.0% / 91.0% | ✅/❌ |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Large Report` | 91.33% / 90.41% | 20.0% / 91.0% | ✅/❌ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 21.0% / 59.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 21.0% / 59.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Large Report` | 91.33% / 90.41% | — | 20.0% / 91.0% | ✅/❌ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 21.0% / 59.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 21.0% / 59.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 90.5% | ❌ |
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 55.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 55.0% | ✅ |
-| [MidClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-3371f6a8118785a239bd8e06a35f29cab63074eddacfd456caecd1da1c68c2dd) | 90.83% | 90.5% | ✅ |"""
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 90.5% | ❌ |
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 55.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 55.0% | ✅ |
+| [MidClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-3371f6a8118785a239bd8e06a35f29cab63074eddacfd456caecd1da1c68c2dd) | 90.83% | — | 90.5% | ✅ |"""
 
 comment_multi_detailed_two_changed_files_in_report = [
     """**Report: user-info: Implementation Module Report**
@@ -1328,29 +1419,31 @@ comment_multi_detailed_two_changed_files_in_report = [
 |----------------------|----------|-----------|--------|
 | **Overall**       | 88.0% | 21.0% | ✅ |\n| **Changed Files** | 88.0% | 59.0% | ✅ |
 
-| File Path | Coverage | Threshold | Status |\n|-----------|----------|-----------|--------|
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 55.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |\n|-----------|----------|-----------|--------|
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% |-----------| 55.0% | ✅ |""",
     """**Report: Module Large Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.33% | 20.0% | ✅ |
 | **Changed Files** | 90.41% | 91.0% | ❌ |
+| **Changed Lines** | — | — | — |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 90.5% | ❌ |
-| [MidClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-3371f6a8118785a239bd8e06a35f29cab63074eddacfd456caecd1da1c68c2dd) | 90.83% | 90.5% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 90.5% | ❌ |
+| [MidClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-3371f6a8118785a239bd8e06a35f29cab63074eddacfd456caecd1da1c68c2dd) | 90.83% | — | 90.5% | ✅ |""",
     """**Report: user-info: Client HTTP Module Report**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 90.0% | 21.0% | ✅ |
 | **Changed Files** | 90.0% | 59.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 55.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 55.0% | ✅ |""",
 ]
 
 comment_module_detailed_two_changed_files_in_report = [
@@ -1360,31 +1453,33 @@ comment_module_detailed_two_changed_files_in_report = [
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.5% | 21.0% | ✅ |
 | **Changed Files** | 89.0% | 59.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 21.0% / 59.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 21.0% / 59.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 21.0% / 59.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 21.0% / 59.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 55.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 55.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 55.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 55.0% | ✅ |""",
     """**Module: module_large**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.33% | 20.0% | ✅ |
 | **Changed Files** | 90.25% | 91.0% | ❌ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Large Report` | 91.33% / 90.41% | 20.0% / 91.0% | ✅/❌ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Large Report` | 91.33% / 90.41% | — | 20.0% / 91.0% | ✅/❌ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 90.5% | ❌ |
-| [MidClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-3371f6a8118785a239bd8e06a35f29cab63074eddacfd456caecd1da1c68c2dd) | 90.83% | 90.5% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 90.5% | ❌ |
+| [MidClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-3371f6a8118785a239bd8e06a35f29cab63074eddacfd456caecd1da1c68c2dd) | 90.83% | — | 90.5% | ✅ |""",
 ]
 
 comment_module_detailed_instruction_with_modules_with_bs_report_1 = [
@@ -1394,30 +1489,32 @@ comment_module_detailed_instruction_with_modules_with_bs_report_1 = [
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.5% | 21.0% | +22.0% | ✅ |
 | **Changed Files** | 89.0% | 59.0% | +44.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 21.0% / 59.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 21.0% / 59.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 55.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 55.0% | +8.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 55.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 55.0% | +8.0% | ✅ |""",
     """**Module: Unknown**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.33% | 75.0% | -4.17% | ✅ |
 | **Changed Files** | 90.0% | 80.0% | -5.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | -5.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | -5.0% | ✅ |""",
 ]
 
 comment_module_detailed_instruction_with_modules_with_bs_fail_non_changed_module_fail_report = [
@@ -1427,14 +1524,15 @@ comment_module_detailed_instruction_with_modules_with_bs_fail_non_changed_module
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.33% | 20.0% | -4.17% | ✅ |
 | **Changed Files** | 90.0% | 91.0% | -5.0% | ❌ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 20.0% / 91.0% | -4.17% / -5.0% | ✅/❌ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 90.5% | -5.0% | ❌ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 90.5% | -5.0% | ❌ |""",
 ]
 
 comment_module_minimalist_instruction = [
@@ -1443,25 +1541,29 @@ comment_module_minimalist_instruction = [
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.33% | 75.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Module: context/user-info**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.5% | 75.0% | ✅ |
-| **Changed Files** | 89.0% | 80.0% | ✅ |""",
+| **Changed Files** | 89.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Module: module_large**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.33% | 75.0% | ✅ |
-| **Changed Files** | 90.0% | 80.0% | ✅ |""",
+| **Changed Files** | 90.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
     """**Module: module small**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 97.0% | 75.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | ✅ |,
+| **Changed Lines** | — | — | — |""",
 ]
 
 comment_module_minimalist_instruction_summary = [
@@ -1471,45 +1573,49 @@ comment_module_minimalist_instruction_summary = [
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.33% | 75.0% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `notification: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |""",
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `notification: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |""",
     """**Module: context/user-info**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.5% | 75.0% | ✅ |
 | **Changed Files** | 89.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | ✅/✅ |""",
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | ✅/✅ |""",
     """**Module: module_large**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.33% | 75.0% | ✅ |
 | **Changed Files** | 90.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | ✅/✅ |""",
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |""",
     """**Module: module small**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 97.0% | 75.0% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Small Report` | 97.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |""",
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Small Report` | 97.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |""",
 ]
 
 comment_module_minimalist_instruction_with_bs = [
@@ -1518,25 +1624,29 @@ comment_module_minimalist_instruction_with_bs = [
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.33% | 75.0% | +92.33% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Module: context/user-info**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.5% | 75.0% | +22.0% | ✅ |
-| **Changed Files** | 89.0% | 80.0% | +44.0% | ✅ |""",
+| **Changed Files** | 89.0% | 80.0% | +44.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Module: module_large**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.33% | 75.0% | -4.17% | ✅ |
-| **Changed Files** | 90.0% | 80.0% | -5.0% | ✅ |""",
+| **Changed Files** | 90.0% | 80.0% | -5.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
     """**Module: module small**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 97.0% | 75.0% | +97.0% | ✅ |
-| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |""",
+| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |,
+| **Changed Lines** | — | — | — | — |""",
 ]
 
 comment_module_minimalist_instruction_with_bs_summary = [
@@ -1546,45 +1656,49 @@ comment_module_minimalist_instruction_with_bs_summary = [
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.33% | 75.0% | +92.33% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `notification: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |""",
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `notification: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |""",
     """**Module: context/user-info**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.5% | 75.0% | +22.0% | ✅ |
 | **Changed Files** | 89.0% | 80.0% | +44.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |""",
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |""",
     """**Module: module_large**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.33% | 75.0% | -4.17% | ✅ |
 | **Changed Files** | 90.0% | 80.0% | -5.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |""",
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |""",
     """**Module: module small**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 97.0% | 75.0% | +97.0% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Small Report` | 97.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |""",
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Small Report` | 97.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |""",
 ]
 
 comment_module_summary_instruction_with_modules = [
@@ -1608,15 +1722,16 @@ comment_module_detail_instruction_with_modules = [
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.33% | 22.0% | ✅ |
 | **Changed Files** | 0.0% | 60.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `notification: API Module Report` | 95.0% / 0.0% | 22.0% / 60.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 22.0% / 60.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 22.0% / 60.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `notification: API Module Report` | 95.0% / 0.0% | — | 22.0% / 60.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 22.0% / 60.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 22.0% / 60.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
 
 No changed file in reports.""",
     """**Module: context/user-info**
@@ -1625,45 +1740,48 @@ No changed file in reports.""",
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.5% | 21.0% | ✅ |
 | **Changed Files** | 89.0% | 59.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 21.0% / 59.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 21.0% / 59.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 21.0% / 59.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 21.0% / 59.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 21.0% / 59.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 21.0% / 59.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 21.0% / 59.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 21.0% / 59.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 55.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 55.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 55.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 55.0% | ✅ |""",
     """**Module: module_large**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.33% | 20.0% | ✅ |
 | **Changed Files** | 90.0% | 91.0% | ❌ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 20.0% / 91.0% | ✅/❌ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 20.0% / 91.0% | ✅/❌ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 90.5% | ❌ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 90.5% | ❌ |""",
     """**Module: module small**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 97.0% | 29.0% | ✅ |
 | **Changed Files** | 0.0% | 37.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Small Report` | 97.0% / 0.0% | 29.0% / 37.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Small Report` | 97.0% / 0.0% | — | 29.0% / 37.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
 
 No changed file in reports.""",
 ]
@@ -1682,15 +1800,16 @@ comment_module_detailed_instruction_with_modules_no_module_thresholds_not_skip_c
 |----------------------|----------|-----------|--------|
 | **Overall**       | 92.33% | 75.0% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `notification: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `notification: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
 
 No changed file in reports.""",
     """**Module: context/user-info**
@@ -1699,45 +1818,48 @@ No changed file in reports.""",
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.5% | 75.0% | ✅ |
 | **Changed Files** | 89.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | ✅ |""",
     """**Module: module_large**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.33% | 75.0% | ✅ |
 | **Changed Files** | 90.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | ✅ |""",
     """**Module: module small**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 97.0% | 75.0% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Small Report` | 97.0% / 0.0% | 75.0% / 80.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Small Report` | 97.0% / 0.0% | — | 75.0% / 80.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
 
 No changed file in reports.""",
 ]
@@ -1749,15 +1871,16 @@ comment_module_detailed_instruction_with_modules_no_module_thresholds_not_skip_c
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.33% | 75.0% | +92.33% | ✅ |
 | **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `notification: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Client HTTP Module Report` | 90.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `notification: Plugins Module Report` | 92.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `notification: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `notification: Plugins Module Report` | 92.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
 
 No changed file in reports.""",
     """**Module: context/user-info**
@@ -1766,18 +1889,19 @@ No changed file in reports.""",
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.5% | 75.0% | +22.0% | ✅ |
 | **Changed Files** | 89.0% | 80.0% | +44.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `user-info:  Controller Module Report` | 93.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: API Module Report` | 95.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `user-info:  Controller Module Report` | 93.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: API Module Report` | 95.0% / 0.0% | — | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | +8.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | +8.0% | ✅ |""",
     """**Module: module_large**\n\n| Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |\n|-------------------|-----|-----|-----|----|\n| **Overall**       | 91.33% | 75.0% | -4.17% | ✅ |\n| **Changed Files** | 90.0% | 80.0% | -5.0% | ✅ |\n\n| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |\n|--------|----------|-----------|------------|--------|\n| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |\n\n| File Path | Coverage | Threshold | Δ Coverage | Status |\n|-----------|----------|-----------|------------|--------|\n| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | -5.0% | ✅ |""",
     """**Module: module small**\n\n| Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |\n|-------------------|-----|-----|-----|----|\n| **Overall**       | 97.0% | 75.0% | +97.0% | ✅ |\n| **Changed Files** | 0.0% | 80.0% | 0.0% | ✅ |\n\n| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |\n|--------|----------|-----------|------------|--------|\n| `Module Small Report` | 97.0% / 0.0% | 75.0% / 80.0% | 0.0% / 0.0% | ✅/✅ |\n\n| File Path | Coverage | Threshold | Δ Coverage | Status |\n|-----------|----------|-----------|------------|--------|\n\nNo changed file in reports.""",
 ]
@@ -1789,30 +1913,32 @@ comment_module_detailed_instruction_with_modules_no_module_thresholds_skip_chang
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.5% | 75.0% | ✅ |
 | **Changed Files** | 89.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | ✅ |""",
     """**Module: module_large**
 
 | Metric (instruction) | Coverage | Threshold | Status |
 |----------------------|----------|-----------|--------|
 | **Overall**       | 91.33% | 75.0% | ✅ |
 | **Changed Files** | 90.0% | 80.0% | ✅ |
+| **Changed Lines** | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Status |
-|-----------|----------|-----------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Status |
+|-----------|----------|-----------|-----------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | ✅ |""",
 ]
 
 comment_module_detailed_instruction_with_modules_no_module_thresholds_skip_changed_with_bs = [
@@ -1822,30 +1948,32 @@ comment_module_detailed_instruction_with_modules_no_module_thresholds_skip_chang
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.5% | 75.0% | +22.0% | ✅ |
 | **Changed Files** | 89.0% | 80.0% | +44.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
-| `user-info: Implementation Module Report` | 88.0% / 88.0% | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `user-info: Client HTTP Module Report` | 90.0% / 90.0% | — | 75.0% / 80.0% | +80.0% / +80.0% | ✅/✅ |
+| `user-info: Implementation Module Report` | 88.0% / 88.0% | — | 75.0% / 80.0% | +8.0% / +8.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | 65.0% | +80.0% | ✅ |
-| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | 65.0% | +8.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [ClientHttpClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-233a8df372c1ee3631d77bd1afb2eb2c5729cdb125b277a3b0eb51a4933b888a) | 90.0% | — | 65.0% | +80.0% | ✅ |
+| [ImplementationClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-7a267b2f062048b58eaf9c03df9857a0b95e8425451a7a68e18508a2ccb0d316) | 88.0% | — | 65.0% | +8.0% | ✅ |""",
     """**Module: module_large**
 
 | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 91.33% | 75.0% | -4.17% | ✅ |
 | **Changed Files** | 90.0% | 80.0% | -5.0% | ✅ |
+| **Changed Lines** | — | — | — | — |
 
-| Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|--------|----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.0% | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
+| Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|--------|----------|-----------|-----------|------------|--------|
+| `Module Large Report` | 91.33% / 90.0% | — | 75.0% / 80.0% | -4.17% / -5.0% | ✅/✅ |
 
-| File Path | Coverage | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|------------|--------|
-| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 65.0% | -5.0% | ✅ |""",
+| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|-----------|------------|--------|
+| [BigClass.java](https://github.com/MoranaApps/jacoco-report/pull/35/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | 65.0% | -5.0% | ✅ |""",
 ]
 
 changed_files = [
@@ -1962,7 +2090,7 @@ def test_run_changed_files_use_pr_number_input_not_github_ref(jacoco_report, moc
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_paths", return_value=["**/jacoco.xml"])
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_exclude_paths", return_value=[])
     mocker.patch("jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files", return_value=["jacoco.xml"])
-    mock_changed_files = mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=None)
+    mock_changed_files = mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=None)
 
     jacoco_report.run()
 
@@ -1976,7 +2104,7 @@ def test_run_failed_to_retrieve_changed_files(jacoco_report, mocker: MockerFixtu
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_paths", return_value=["**/jacoco.xml"])
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_exclude_paths", return_value=[])
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=1)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=None)
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=None)
     mocker.patch("jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files", return_value=["jacoco.xml"])
 
     jacoco_report.run()
@@ -2017,7 +2145,7 @@ def test_run_with_report_groups_allows_empty_top_level_paths(jacoco_report, mock
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_update_comment", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=1)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
     mocker.patch(
         "jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files",
         side_effect=[
@@ -2051,7 +2179,7 @@ def test_run_with_report_groups_no_baseline_paths_no_group_warnings(jacoco_repor
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_update_comment", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=1)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
     mocker.patch(
         "jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files",
         side_effect=[
@@ -2089,7 +2217,7 @@ def test_run_with_report_groups_ambiguous_global_baseline_inheritance_skips_grou
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_update_comment", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=1)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
     scan_mock = mocker.patch(
         "jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files",
         side_effect=[
@@ -2130,7 +2258,7 @@ def test_run_with_report_groups_explicit_empty_baseline_does_not_inherit_global(
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_update_comment", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=1)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
     scan_mock = mocker.patch(
         "jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files",
         side_effect=[
@@ -2167,7 +2295,7 @@ def test_run_successful_empty_no_baseline(jacoco_report, mocker: MockerFixture):
         "jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files",
         return_value=[f"{os.getcwd()}/tests/data/module_b/target/jacoco_no_data.xml"],
     )
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
     mocker.patch("jacoco_report.utils.github.GitHub.get_comments", return_value=[])
     mock_add_comment = mocker.patch("jacoco_report.utils.github.GitHub.add_comment", return_value=None)
 
@@ -2193,7 +2321,7 @@ def test_run_successful_empty_with_baseline(jacoco_report, mocker: MockerFixture
         "jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files",
         return_value=[f"{os.getcwd()}/tests/data/module_b/target/jacoco_no_data.xml"],
     )
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
     mocker.patch("jacoco_report.utils.github.GitHub.get_comments", return_value=[])
     mock_add_comment = mocker.patch("jacoco_report.utils.github.GitHub.add_comment", return_value=None)
 
@@ -2236,7 +2364,7 @@ def test_successful_one_source_file(
     )
     # mocker.patch("jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files", return_value=[f'{os.getcwd()}/data/module_c/target/jacoco_one_source_file.xml'])
     mocker.patch(
-        "jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=["com/example/ExampleClass.java"]
+        "jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files(["com/example/ExampleClass.java"])
     )
 
     mocker.patch("jacoco_report.utils.github.GitHub.get_comments", return_value=[])
@@ -2321,7 +2449,10 @@ def test_successful_more_source_files(
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_repository", return_value="MoranaApps/jacoco-report")
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=skip_unchanged)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=35)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=changed_files)
+    mocker.patch(
+        "jacoco_report.utils.github.GitHub.get_pr_files",
+        return_value=pr_files(changed_files, {name: frozenset() for name in changed_files}),
+    )
 
     mocker.patch("jacoco_report.utils.github.GitHub.get_comments", return_value=[])
     mock_add_comment = mocker.patch("jacoco_report.utils.github.GitHub.add_comment", return_value=None)
@@ -2551,7 +2682,7 @@ def test_violations(jacoco_report, id, level, changed_files, violations, mocker:
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_repository", return_value="MoranaApps/jacoco-report")
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=35)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=changed_files)
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files(changed_files))
 
     mock_add_comment = mocker.patch("jacoco_report.utils.github.GitHub.add_comment", return_value=None)
 
@@ -2578,7 +2709,7 @@ def test_filtered_out_all_from_changed_file(jacoco_report, mocker: MockerFixture
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_repository", return_value="MoranaApps/jacoco-report")
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=35)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=changed_files)
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files(changed_files))
 
     mock_add_comment = mocker.patch("jacoco_report.utils.github.GitHub.add_comment", return_value=None)
 
@@ -2612,7 +2743,7 @@ def test_scan_groups_no_overlap_deduplication(jacoco_report, mocker: MockerFixtu
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_repository", return_value="MoranaApps/jacoco-report")
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=35)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=changed_files)
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files(changed_files))
     mocker.patch("jacoco_report.utils.github.GitHub.add_comment", return_value=None)
     mocker.patch(
         "jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files",
@@ -2659,7 +2790,7 @@ def test_scan_groups_with_overlap_deduplication(jacoco_report, mocker: MockerFix
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_repository", return_value="MoranaApps/jacoco-report")
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=35)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=changed_files)
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files(changed_files))
     mocker.patch("jacoco_report.utils.github.GitHub.add_comment", return_value=None)
     mocker.patch(
         "jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files",
@@ -2726,7 +2857,7 @@ def _patch_jr_run_inputs(mocker: MockerFixture, *, exclude_paths=None, report_gr
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_run_id", return_value="")
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_action_ref", return_value="")
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=1)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
     mocker.patch("jacoco_report.utils.github.GitHub.get_comments", return_value=[])
     mocker.patch("jacoco_report.utils.github.GitHub.add_comment", return_value=None)
 
@@ -2784,7 +2915,7 @@ def test_delta_outputs_with_baseline(jacoco_report, mocker: MockerFixture):
     mocker.patch(
         "jacoco_report.action_inputs.ActionInputs.get_baseline_paths", return_value=["tests/data_baseline/**/*.xml"]
     )
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=_MODULE_LARGE_CHANGED_FILES)
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files(_MODULE_LARGE_CHANGED_FILES))
 
     jacoco_report.run()
 
@@ -2801,7 +2932,7 @@ def test_delta_outputs_empty_without_baseline(jacoco_report, mocker: MockerFixtu
     mocker.patch(
         "jacoco_report.action_inputs.ActionInputs.get_paths", return_value=["tests/data/test_project/**/jacoco.xml"]
     )
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=_MODULE_LARGE_CHANGED_FILES)
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files(_MODULE_LARGE_CHANGED_FILES))
 
     jacoco_report.run()
 
@@ -2861,7 +2992,7 @@ def test_global_delta_covers_only_kept_reports_when_evaluate_unchanged_is_false(
     mocker.patch(
         "jacoco_report.action_inputs.ActionInputs.get_baseline_paths", return_value=["tests/data_baseline/**/*.xml"]
     )
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=_MODULE_LARGE_CHANGED_FILES)
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files(_MODULE_LARGE_CHANGED_FILES))
 
     jacoco_report.run()
 
@@ -2883,7 +3014,7 @@ def test_delta_outputs_empty_when_all_reports_are_filtered_without_evaluate_unch
     mocker.patch(
         "jacoco_report.action_inputs.ActionInputs.get_baseline_paths", return_value=["tests/data_baseline/**/*.xml"]
     )
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
 
     jacoco_report.run()
 
@@ -2907,7 +3038,7 @@ def test_delta_output_set_when_all_reports_are_filtered_and_evaluate_unchanged_t
     mocker.patch(
         "jacoco_report.action_inputs.ActionInputs.get_baseline_paths", return_value=["tests/data_baseline/**/*.xml"]
     )
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
 
     jacoco_report.run()
 
@@ -2975,7 +3106,7 @@ def test_global_overall_scope_all_includes_ungrouped_reports(jacoco_report, mock
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_update_comment", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=1)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
     mocker.patch(
         "jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files",
         side_effect=[
@@ -3013,7 +3144,7 @@ def test_global_overall_scope_groups_only_excludes_ungrouped_reports(jacoco_repo
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_update_comment", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=1)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
     scan_mock = mocker.patch(
         "jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files",
         side_effect=[
@@ -3049,7 +3180,7 @@ def test_global_overall_scope_all_empty_paths_skips_extra_scan(jacoco_report, mo
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_update_comment", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=1)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
     scan_mock = mocker.patch(
         "jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files",
         side_effect=[
@@ -3083,7 +3214,7 @@ def test_global_overall_scope_all_ungrouped_reports_emit_warning(jacoco_report, 
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_update_comment", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=1)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
     mocker.patch(
         "jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files",
         side_effect=[
@@ -3117,7 +3248,7 @@ def test_empty_paths_falls_back_to_default_when_no_groups(jacoco_report, mocker:
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_update_comment", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=1)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
     scan_mock = mocker.patch(
         "jacoco_report.jacoco_report.JaCoCoReport.scan_jacoco_xml_files",
         return_value=["some/module/jacoco.xml"],
@@ -3318,7 +3449,7 @@ def test_collect_baseline_reports_ungrouped_parses_baseline_without_group(jacoco
     result = jacoco_report._collect_baseline_reports(parser, [])
 
     scan_mock.assert_called_once_with(paths=["base/**"], exclude_paths=[])
-    assert parser.parse.call_args_list == [call("base/jacoco.xml")]
+    assert parser.parse.call_args_list == [call("base/jacoco.xml", attach_changed_lines=False)]
     assert len(result) == 1
 
 
@@ -3335,7 +3466,7 @@ def test_collect_baseline_reports_single_group_inherits_global_baseline(jacoco_r
     result = jacoco_report._collect_baseline_reports(parser, [group])
 
     scan_mock.assert_called_once_with(paths=["base/**"], exclude_paths=[])
-    assert parser.parse.call_args_list == [call("base/g1.xml", group_name="g1")]
+    assert parser.parse.call_args_list == [call("base/g1.xml", group_name="g1", attach_changed_lines=False)]
     assert len(result) == 1
 
 
@@ -3373,7 +3504,10 @@ def test_collect_baseline_reports_shared_baseline_paths_scan_once_and_deduplicat
     result = jacoco_report._collect_baseline_reports(parser, [group1, group2])
 
     scan_mock.assert_called_once_with(paths=["b/**"], exclude_paths=[])
-    assert parser.parse.call_args_list == [call("b1.xml", group_name="g1"), call("b2.xml", group_name="g1")]
+    assert parser.parse.call_args_list == [
+        call("b1.xml", group_name="g1", attach_changed_lines=False),
+        call("b2.xml", group_name="g1", attach_changed_lines=False),
+    ]
     assert len(result) == 2
 
 
@@ -3385,7 +3519,7 @@ def test_run_without_ungrouped_reports_exits_before_changed_files_api_call(jacoc
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_exclude_paths", return_value=[])
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_report_groups", return_value=[])
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=1)
-    changed_files_mock = mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    changed_files_mock = mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
     mocker.patch.object(jacoco_report, "scan_jacoco_xml_files", return_value=[])
 
     jacoco_report.run()
@@ -3551,8 +3685,8 @@ def _patch_no_decrease_run(
         return_value=_BASELINE_PATHS if baseline_paths is None else baseline_paths,
     )
     mocker.patch(
-        "jacoco_report.utils.github.GitHub.get_pr_changed_files",
-        return_value=[] if changed_files is None else changed_files,
+        "jacoco_report.utils.github.GitHub.get_pr_files",
+        return_value=pr_files([] if changed_files is None else changed_files),
     )
     return mocker.patch("jacoco_report.action_inputs.ActionInputs.get_max_decrease", return_value=max_decrease)
 
@@ -3642,7 +3776,7 @@ def test_no_decrease_is_not_evaluated_when_all_reports_are_filtered_without_eval
     mocker.patch(
         "jacoco_report.action_inputs.ActionInputs.get_baseline_paths", return_value=["tests/data_baseline/**/*.xml"]
     )
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
 
     jacoco_report.run()
 
@@ -3664,7 +3798,7 @@ def test_no_decrease_is_applied_when_all_reports_are_filtered_and_evaluate_uncha
     mocker.patch(
         "jacoco_report.action_inputs.ActionInputs.get_baseline_paths", return_value=["tests/data_baseline/**/*.xml"]
     )
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=[])
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files([]))
 
     jacoco_report.run()
 

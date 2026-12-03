@@ -171,3 +171,53 @@ def test_counter_for_lines_empty_selection_is_zero():
 @pytest.mark.parametrize("metric_type", ["complexity", "method", "class", "unknown"])
 def test_counter_for_lines_is_none_for_metrics_without_line_mapping(metric_type):
     assert _file_with_lines(_sample_lines()).counter_for_lines(metric_type, frozenset({5})) is None
+
+
+# changed_lines and changed_lines_counter
+
+
+def _file_with_changed_lines(lines, changed_lines):
+    instruction, branch, line, complexity, method, clazz = _counters()
+    return FileCoverage(
+        "n", "p", instruction, branch, line, complexity, method, clazz, lines=lines, changed_lines=changed_lines
+    )
+
+
+def test_changed_lines_default_to_none():
+    assert FileCoverage("n", "p", *_counters()).changed_lines is None
+
+
+def test_changed_lines_counter_is_none_without_changed_lines():
+    assert _file_with_changed_lines(_sample_lines(), None).changed_lines_counter("instruction") is None
+
+
+def test_changed_lines_counter_is_none_without_line_data():
+    assert _file_with_changed_lines(None, frozenset({5})).changed_lines_counter("instruction") is None
+
+
+@pytest.mark.parametrize(
+    ("metric_type", "expected"),
+    [
+        ("instruction", Counter(missed=6, covered=5)),
+        ("branch", Counter(missed=3, covered=1)),
+        ("line", Counter(missed=1, covered=2)),
+    ],
+)
+def test_changed_lines_counter_sums_only_changed_lines(metric_type, expected):
+    # Lines 5, 7, 9 and 11 have entries in _sample_lines; only the changed ones count.
+    file_coverage = _file_with_changed_lines(_sample_lines(), frozenset({5, 7, 9, 11}))
+    assert file_coverage.changed_lines_counter(metric_type) == expected
+
+
+def test_changed_lines_without_line_entries_give_zero_counter():
+    file_coverage = _file_with_changed_lines(_sample_lines(), frozenset({100}))
+    assert file_coverage.changed_lines_counter("instruction") == Counter(missed=0, covered=0)
+
+
+@pytest.mark.parametrize("metric_type", ["complexity", "method", "class"])
+def test_changed_lines_counter_is_none_for_metrics_without_line_mapping(metric_type):
+    assert _file_with_changed_lines(_sample_lines(), frozenset({5})).changed_lines_counter(metric_type) is None
+
+
+def test_not_equal_when_only_changed_lines_differ():
+    assert _file_with_changed_lines(None, frozenset({5})) != _file_with_changed_lines(None, frozenset({6}))

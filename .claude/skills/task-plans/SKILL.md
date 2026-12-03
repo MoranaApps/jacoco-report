@@ -55,3 +55,7 @@ Another person, another machine, or an agent working from the ticket can't see `
 
 1. Draft a ticket update from the plan: what's done, what's next, open questions, blockers and decisions so far. Summarize; never copy private notes or secrets.
 2. Show the draft to the user. Post it only when they approve, for example with `gh issue comment 42 --body-file <draft>`.
+
+## This project
+
+- Record every user approval made during delivery in the plan, dated: answers to open questions, cleared blockers, edits to existing tests, rule exceptions (such as a pylint suppression) and design changes. Name what was approved and why. The final review challenges each one against the long-term goals (the `reviewer` agent's "This project" section), so an approval missing from the plan escapes that check.

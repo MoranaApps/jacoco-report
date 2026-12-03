@@ -20,7 +20,7 @@ from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.model.report_group import ReportGroup
 from jacoco_report.parser.jacoco_report_parser import JaCoCoReportParser
 from jacoco_report.scanner.jacoco_report_input_scanner import JaCoCoReportInputScanner
-from jacoco_report.utils.constants import DEFAULT_PATHS, GLOBAL_OVERALL_SCOPE_ALL
+from jacoco_report.utils.constants import CHANGED_LINES_METRICS, DEFAULT_PATHS, GLOBAL_OVERALL_SCOPE_ALL
 from jacoco_report.utils.enums import CommentLevelEnum, FailOnThresholdEnum, ReportTargetEnum
 from jacoco_report.utils.gh_action import print_action_warning, write_job_summary
 from jacoco_report.utils.github import GitHub, get_api_url
@@ -32,7 +32,8 @@ PR_COMMENT_MAY_BE_STALE_WARNING = (
 )
 
 
-class JaCoCoReport:
+# The run's result is one record: its outputs, thresholds and Δ are read together by main.py.
+class JaCoCoReport:  # pylint: disable=too-many-instance-attributes
     """
     A class representing the JaCoCo Report.
     A class analyzing the JaCoCo report and generating the comment.
@@ -43,6 +44,8 @@ class JaCoCoReport:
         self.total_changed_files_coverage: float = 0.0
         self.total_overall_coverage_passed: bool = False
         self.total_changed_files_coverage_passed: bool = False
+        # None when no changed line is measurable for the selected metric
+        self.total_changed_lines_coverage: Optional[float] = None
         # Δ against the baseline in percentage points; None without a baseline or a matched baseline report.
         self.total_coverage_delta: Optional[CoverageDelta] = None
         # Whether the baseline matches baseline-sha; None when baseline-sha is not set.
@@ -103,18 +106,17 @@ class JaCoCoReport:
             self._mark_operational_failure()
             return
 
-        # get changed files in PR
+        # get changed files in PR, with the lines each one adds or modifies
         logger.info("Getting changed files in PR.")
-        changed_files_result: list[str] | None = gh.get_pr_changed_files(pr_number)
-        if changed_files_result is None:
+        pr_files_result = gh.get_pr_files(pr_number)
+        if pr_files_result is None:
             logger.error("Failed to retrieve changed files from GitHub API. Ending run.")
             self.violations.append("Failed to retrieve changed files from GitHub API.")
             self._mark_operational_failure()
             return
-        all_changed_files_in_pr: list[str] = changed_files_result
 
         # analyse received xml report files
-        parser = JaCoCoReportParser(all_changed_files_in_pr)
+        parser = JaCoCoReportParser(pr_files_result.filenames, pr_files_result.changed_lines)
         report_files_coverage, ungrouped_reports = self._parse_reports(
             parser, report_groups, global_overall_scope, top_level_report_paths
         )
@@ -454,7 +456,7 @@ class JaCoCoReport:
             else:
                 logger.info("Analyzing baseline JaCoCo (xml) reports.")
                 for report_path in baseline_report_paths_to_analyse:
-                    bs_report_files_coverage.append(parser.parse(report_path))
+                    bs_report_files_coverage.append(parser.parse(report_path, attach_changed_lines=False))
 
         return bs_report_files_coverage
 
@@ -513,7 +515,9 @@ class JaCoCoReport:
                             report_path,
                         )
                         continue
-                    bs_report_files_coverage.append(parser.parse(report_path, group_name=group.name))
+                    bs_report_files_coverage.append(
+                        parser.parse(report_path, group_name=group.name, attach_changed_lines=False)
+                    )
                     seen_baseline_report_paths.add(report_path)
 
         return bs_report_files_coverage
@@ -574,6 +578,8 @@ class JaCoCoReport:
         self.total_overall_coverage_passed = evaluator.total_coverage_overall_passed
         self.total_changed_files_coverage = evaluator.total_coverage_changed_files
         self.total_changed_files_coverage_passed = evaluator.total_coverage_changed_files_passed
+        self.total_changed_lines_coverage = evaluator.total_coverage_changed_lines()
+        self._warn_changed_lines_excluded(evaluator)
 
         baseline = BaselineComparison(evaluator, bs_evaluator)
         self.total_coverage_delta = baseline.global_delta()
@@ -610,6 +616,29 @@ class JaCoCoReport:
                 )
                 self.violations = evaluator.violations + gate_violations
                 self.reached_threshold_no_decrease = not gate_violations
+
+    @staticmethod
+    def _warn_changed_lines_excluded(evaluator: CoverageEvaluator) -> None:
+        """
+        Warns once per run that some changed files are left out of the changed-lines coverage.
+
+        Names the first five excluded files in sorted order, then the count of the rest. Nothing is printed when
+        the selected metric has no changed-lines coverage.
+        """
+        if ActionInputs.get_metric() not in CHANGED_LINES_METRICS:
+            return
+        excluded = sorted(
+            {key for report in evaluator.evaluated_reports_coverage.values() for key in report.changed_lines.excluded}
+        )
+        if not excluded:
+            return
+        shown = ", ".join(excluded[:5])
+        if len(excluded) > 5:
+            shown += f" and {len(excluded) - 5} more"
+        print_action_warning(
+            f"Changed-lines coverage skipped {len(excluded)} changed file(s) "
+            f"(lines unknown or no line data): {shown}."
+        )
 
     def _verify_baseline(self) -> None:
         """Check the baseline metadata against baseline-sha, once per run. A mismatch is a warning, not a failure."""

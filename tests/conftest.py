@@ -14,8 +14,23 @@ from jacoco_report.model.counter import Counter
 from jacoco_report.model.coverage import Coverage
 from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
 from jacoco_report.model.file_coverage import FileCoverage
+from jacoco_report.model.pull_request_files import PullRequestFiles
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.utils.github import GitHub
+
+
+def pr_files(names: list[str], lines: Optional[dict[str, Optional[frozenset[int]]]] = None) -> PullRequestFiles:
+    """
+    Builds the PullRequestFiles that a mocked GitHub.get_pr_files returns.
+
+    Parameters:
+        names: The pull request's file names.
+        lines: Per file name, its changed lines (None: unknown). Without it every file's changed lines are unknown.
+    """
+    return PullRequestFiles(
+        filenames=list(names),
+        changed_lines=dict.fromkeys(names) if lines is None else dict(lines),
+    )
 
 
 def snapshot_environ() -> dict[str, str]:

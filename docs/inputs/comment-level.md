@@ -51,6 +51,7 @@ A single global summary table is posted. Individual report and file rows are not
 |----------------------|----------|-----------|--------|
 | **Overall**          | 85.2%    | 80.0%     | ✅     |
 | **Changed Files**    | 78.4%    | 80.0%     | ❌     |
+| **Changed Lines**    | 91.7%    | —         | —      |
 ```
 
 Use this when you only care about the aggregate pass/fail signal.
@@ -71,26 +72,31 @@ This is the default.
 |----------------------|----------|-----------|------------|--------|
 | **Overall**          | 85.2%    | 80.0%     | +1.3%      | ✅     |
 | **Changed Files**    | 78.4%    | 80.0%     | -0.3%      | ❌     |
+| **Changed Lines**    | 91.7%    | —         | —          | —      |
 
-| Group      | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|------------|-----------------|------------------|-------------------|---------------|
-| `Group 1`  | 85.0% / 40.0%   | 80.0% / 70.0%    | +1.0% / +0.5%     | ✅/✅          |
-| `Group 2`  | 76.0% / 60.0%   | 80.0% / 70.0%    | -0.5% / -1.0%     | ❌/✅          |
+| Group      | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|------------|-----------------|---------------|------------------|-------------------|---------------|
+| `Group 1`  | 85.0% / 40.0%   | 88.9%         | 80.0% / 70.0%    | +1.0% / +0.5%     | ✅/✅          |
+| `Group 2`  | 76.0% / 60.0%   | 70.0%         | 80.0% / 70.0%    | -0.5% / -1.0%     | ❌/✅          |
 
-| Report          | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-|-----------------|-----------------|------------------|-------------------|---------------|
-| `Report 1 name` | 87.5% / 35.2%   | 60.0% / 80.0%    | -0.6% / +1.0%     | ✅/✅          |
-| `Report 2 name` | 80.0% / 45.6%   | 40.0% / 82.0%    | +0.3% / -2.1%     | ✅/✅          |
-| `Report 3 name` | 76.3% / 76.4%   | 50.0% / 76.0%    | -2.5% / -1.2%     | ❌/✅          |
+| Report          | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
+|-----------------|-----------------|---------------|------------------|-------------------|---------------|
+| `Report 1 name` | 87.5% / 35.2%   | 85.7%         | 60.0% / 80.0%    | -0.6% / +1.0%     | ✅/✅          |
+| `Report 2 name` | 80.0% / 45.6%   | 72.4%         | 40.0% / 82.0%    | +0.3% / -2.1%     | ✅/✅          |
+| `Report 3 name` | 76.3% / 76.4%   | —             | 50.0% / 76.0%    | -2.5% / -1.2%     | ❌/✅          |
 
-| File Path    | Coverage | Threshold | Δ Coverage | Status |
-|--------------|----------|-----------|------------|--------|
-| `File1.java` | 90.1%    | 80.0%     | +0.3%      | ✅     |
-| `File2.java` | 70.5%    | 80.0%     | -1.0%      | ❌     |
-| `File3.java` | 82.1%    | 80.0%     | +2.7%      | ✅     |
+| File Path    | Coverage | Changed lines | Threshold | Δ Coverage | Status |
+|--------------|----------|---------------|-----------|------------|--------|
+| `File1.java` | 90.1%    | 100.0%        | 80.0%     | +0.3%      | ✅     |
+| `File2.java` | 70.5%    | 66.7%         | 80.0%     | -1.0%      | ❌     |
+| `File3.java` | 82.1%    | —             | 80.0%     | +2.7%      | ✅     |
 ```
 
 > - **(O)** — Overall coverage. **(Ch)** — Coverage for changed files.
+> - **Changed lines** — Coverage of only the lines the PR adds or modifies. Shown for `metric` `instruction`, `line`
+>   and `branch`; `—` when nothing is measurable. See [README](../../README.md#changed-files-and-changed-lines).
+> - **Changed-lines warning** — Lists the changed files left out of the changed-lines coverage. Shown with the detail
+>   tables, not at `minimal`.
 > - **Δ Coverage** column appears only when `baseline-paths` is configured.
 > - The groups table appears only when `report-groups` is configured.
 
@@ -176,8 +182,9 @@ GitHub rejects a comment longer than 65,536 characters. When the report is longe
 action still posts the comment, with the detail tables shortened:
 
 - The title, the summary table, the "No rows match" line (when shown) and the footer are always shown in full.
-- Rows are cut from the end, in this order: unassigned reports first, then changed-file rows, then
-  report rows, then group rows. The rows that remain keep their order. A row is never split.
+- Rows are cut from the end, in this order: unassigned reports first, then files in the changed-lines warning,
+  then changed-file rows, then report rows, then group rows. The rows that remain keep their order. A row is never
+  split.
 - A table whose rows are all cut is removed. The unassigned-reports box stays, showing the items that fit.
 - Where rows were cut, the comment says how many were omitted, just before the footer, and points to the
   job log, for example `… 120 rows omitted (GitHub's 65,536-character comment limit), see the job log.`

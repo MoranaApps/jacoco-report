@@ -673,6 +673,26 @@ def test_source_file_with_several_keys_shares_its_line_data(tmp_path, monkeypatc
     assert changed[_MODULE_B_UTIL].lines == expected
 
 
+def test_source_file_with_two_changed_keys_gets_none_changed_lines(tmp_path, monkeypatch):
+    # Both module copies are in the PR and the aggregate report does not narrow them: the one XML entry
+    # cannot be scored against either file's changed lines.
+    _write_util_sources(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    parser = JaCoCoReportParser(
+        changed_files=[_MODULE_A_UTIL, _MODULE_B_UTIL],
+        changed_lines={_MODULE_A_UTIL: frozenset({1}), _MODULE_B_UTIL: frozenset({1})},
+    )
+    report_path = tmp_path / "reports" / "jacoco.xml"
+    report_path.parent.mkdir()
+    _write_report(report_path, [("com/x", "Util.java")])
+
+    changed = parser.parse(str(report_path)).changed_files_coverage
+
+    assert set(changed) == {_MODULE_A_UTIL, _MODULE_B_UTIL}
+    assert changed[_MODULE_A_UTIL].changed_lines is None
+    assert changed[_MODULE_B_UTIL].changed_lines is None
+
+
 def test_malformed_line_in_an_unchanged_source_file_does_not_warn(tmp_path, caplog):
     report_path = tmp_path / "jacoco.xml"
     _write_two_sourcefile_report(
@@ -687,3 +707,85 @@ def test_malformed_line_in_an_unchanged_source_file_does_not_warn(tmp_path, capl
 
     assert set(changed) == {"com/example/Example.java"}
     assert [record for record in caplog.records if record.levelno == logging.WARNING] == []
+
+
+# changed_lines: the PR's added or modified lines attached to changed files
+
+
+def test_changed_file_gets_the_changed_lines_of_its_pr_file(tmp_path):
+    report_path = _write_line_report(tmp_path / "jacoco.xml", '<line nr="5" mi="0" ci="3" mb="0" cb="0"/>')
+    parser = JaCoCoReportParser(
+        changed_files=["com/example/Example.java"],
+        changed_lines={"com/example/Example.java": frozenset({5, 6})},
+    )
+
+    file_coverage = parser.parse(report_path).changed_files_coverage["com/example/Example.java"]
+
+    assert file_coverage.changed_lines == frozenset({5, 6})
+
+
+def test_changed_file_whose_pr_file_has_unknown_lines_gets_none(tmp_path):
+    report_path = _write_line_report(tmp_path / "jacoco.xml", '<line nr="5" mi="0" ci="3" mb="0" cb="0"/>')
+    parser = JaCoCoReportParser(
+        changed_files=["com/example/Example.java"],
+        changed_lines={"com/example/Example.java": None},
+    )
+
+    file_coverage = parser.parse(report_path).changed_files_coverage["com/example/Example.java"]
+
+    assert file_coverage.changed_lines is None
+    assert file_coverage.lines == {5: LineCoverage(0, 3, 0, 0)}
+
+
+def test_changed_lines_default_to_none_without_a_map(tmp_path):
+    report_path = _write_line_report(tmp_path / "jacoco.xml", '<line nr="5" mi="0" ci="3" mb="0" cb="0"/>')
+    parser = JaCoCoReportParser(changed_files=["com/example/Example.java"])
+
+    file_coverage = parser.parse(report_path).changed_files_coverage["com/example/Example.java"]
+
+    assert file_coverage.changed_lines is None
+
+
+def test_changed_lines_are_none_when_attach_changed_lines_is_false(tmp_path):
+    report_path = _write_line_report(tmp_path / "jacoco.xml", '<line nr="5" mi="0" ci="3" mb="0" cb="0"/>')
+    parser = JaCoCoReportParser(
+        changed_files=["com/example/Example.java"],
+        changed_lines={"com/example/Example.java": frozenset({5})},
+    )
+
+    file_coverage = parser.parse(report_path, attach_changed_lines=False).changed_files_coverage[
+        "com/example/Example.java"
+    ]
+
+    assert file_coverage.changed_lines is None
+    assert file_coverage.lines == {5: LineCoverage(0, 3, 0, 0)}
+
+
+def test_fallback_key_matching_two_pr_files_gets_none_changed_lines(tmp_path, monkeypatch):
+    # No source on disk, so the key is the report's <package>/<sourcefile>, which both PR files end with.
+    monkeypatch.chdir(tmp_path)
+    report_path = _write_line_report(tmp_path / "jacoco.xml", '<line nr="5" mi="0" ci="3" mb="0" cb="0"/>')
+    parser = JaCoCoReportParser(
+        changed_files=["module-a/com/example/Example.java", "module-b/com/example/Example.java"],
+        changed_lines={
+            "module-a/com/example/Example.java": frozenset({5}),
+            "module-b/com/example/Example.java": frozenset({5}),
+        },
+    )
+
+    file_coverage = parser.parse(report_path).changed_files_coverage["com/example/Example.java"]
+
+    assert file_coverage.changed_lines is None
+    assert file_coverage.lines == {5: LineCoverage(0, 3, 0, 0)}
+
+
+def test_changed_lines_of_a_file_not_in_the_map_are_none(tmp_path):
+    report_path = _write_line_report(tmp_path / "jacoco.xml", '<line nr="5" mi="0" ci="3" mb="0" cb="0"/>')
+    parser = JaCoCoReportParser(
+        changed_files=["com/example/Example.java"],
+        changed_lines={"other/Unrelated.java": frozenset({5})},
+    )
+
+    file_coverage = parser.parse(report_path).changed_files_coverage["com/example/Example.java"]
+
+    assert file_coverage.changed_lines is None

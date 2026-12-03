@@ -21,6 +21,8 @@ from pathlib import Path
 
 from pytest_mock import MockerFixture
 
+from tests.conftest import pr_files
+
 TESTS_DIR: Path = Path(__file__).parent.parent
 DATA_DIR: Path = TESTS_DIR / "data"
 TEST_PROJECT_GLOB: str = str(DATA_DIR / "test_project" / "**" / "jacoco.xml")
@@ -146,7 +148,11 @@ def make_env_base(**overrides: str) -> dict[str, str]:
     return env
 
 
-def mock_github_offline(mocker: MockerFixture, changed_files: list[str]) -> list[str]:
+def mock_github_offline(
+    mocker: MockerFixture,
+    changed_files: list[str],
+    changed_lines: dict[str, frozenset[int] | None] | None = None,
+) -> list[str]:
     """Patch GitHub API calls for offline integration tests.
 
     Parameters
@@ -154,16 +160,21 @@ def mock_github_offline(mocker: MockerFixture, changed_files: list[str]) -> list
     mocker
         pytest-mock fixture used to patch GitHub client methods.
     changed_files
-        Changed file paths returned by the mocked pull-request changed-files API.
+        Changed file paths returned by the mocked pull-request files API.
+    changed_lines
+        Per changed file, the lines it adds or modifies (None: unknown). Without it every changed file has
+        known lines and none of them adds any, so no changed-lines warning is raised.
 
     Returns
     -------
     list[str]
         Mutable list that accumulates posted PR comment bodies.
     """
+    if changed_lines is None:
+        changed_lines = {name: frozenset() for name in changed_files}
     mocker.patch(
-        "jacoco_report.utils.github.GitHub.get_pr_changed_files",
-        return_value=changed_files,
+        "jacoco_report.utils.github.GitHub.get_pr_files",
+        return_value=pr_files(changed_files, changed_lines),
     )
     mocker.patch(
         "jacoco_report.utils.github.GitHub.get_comments",

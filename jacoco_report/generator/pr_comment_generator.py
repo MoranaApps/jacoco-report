@@ -7,13 +7,15 @@ import logging
 import os
 from dataclasses import dataclass
 from textwrap import dedent
-from typing import Optional
+from typing import Callable, Optional
 
 from jacoco_report.action_inputs import ActionInputs
 from jacoco_report.evaluator.baseline_comparison import BaselineComparison, CoverageDelta
 from jacoco_report.evaluator.baseline_verification import UNVERIFIED_BASELINE_NOTE
 from jacoco_report.evaluator.coverage_evaluator import CoverageEvaluator
 from jacoco_report.generator.report_body import (
+    excluded_files_note,
+    split_excluded,
     ReportParts,
     comment_rules,
     fit_to_limit,
@@ -22,7 +24,7 @@ from jacoco_report.generator.report_body import (
     summary_rules,
 )
 from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
-from jacoco_report.utils.constants import ACTION_REPOSITORY, ACTION_REPOSITORY_URL
+from jacoco_report.utils.constants import ACTION_REPOSITORY, ACTION_REPOSITORY_URL, CHANGED_LINES_METRICS
 from jacoco_report.utils.enums import CommentLevelEnum, FailOnThresholdEnum, ReportTargetEnum
 from jacoco_report.utils.gh_action import write_job_summary
 from jacoco_report.utils.github import GitHub, get_server_url
@@ -64,6 +66,42 @@ def _diffs_or_zero(delta: Optional[CoverageDelta]) -> tuple[float, float]:
     if delta is None:
         return 0.0, 0.0
     return delta.overall, delta.changed_files
+
+
+# Cell of a changed-lines value that is not measurable, or a threshold/status that does not apply to it
+_NOT_MEASURED = "—"
+
+
+def _changed_lines_enabled() -> bool:
+    """Whether the selected metric has a changed-lines coverage, which the tables show as a column or row."""
+    return ActionInputs.get_metric() in CHANGED_LINES_METRICS
+
+
+def _changed_lines_cell(value: Optional[float]) -> str:
+    """A changed-lines percentage, or a dash when nothing is measurable."""
+    return _NOT_MEASURED if value is None else f"{value}%"
+
+
+def _changed_lines_of(coverage: EvaluatedReportCoverage) -> Optional[float]:
+    """The changed-lines percentage of a report or group row, None when nothing is measurable."""
+    return coverage.changed_lines.reached if coverage.changed_lines.measurable else None
+
+
+def _table(header: list[str], separator: list[str]) -> str:
+    """The header and separator lines of a markdown table: one entry per column in each list."""
+    return f"| {' | '.join(header)} |\n|{'|'.join(separator)}|"
+
+
+def _changed_lines_cells(coverage: EvaluatedReportCoverage) -> list[str]:
+    """The changed-lines cell of a report or group row; no cell when the selected metric has none."""
+    return [_changed_lines_cell(_changed_lines_of(coverage))] if _changed_lines_enabled() else []
+
+
+def _file_changed_lines_cells(coverage: EvaluatedReportCoverage, file_key: str) -> list[str]:
+    """The changed-lines cell of one changed file; a dash for a file that is excluded or has no weight."""
+    if not _changed_lines_enabled():
+        return []
+    return [_changed_lines_cell(coverage.changed_lines.files.get(file_key))]
 
 
 def _run_url(server_url: str, repository: str) -> str:
@@ -218,6 +256,7 @@ class PRCommentGenerator:
         if self.baseline_unverified and self._has_baseline_data():
             head += f"\n\n{UNVERIFIED_BASELINE_NOTE}"
         detail_sections: list[str] = []
+        excluded_note = ""
 
         if comment_level != CommentLevelEnum.MINIMAL:
             filtered_groups = self.evaluator.evaluated_groups_coverage
@@ -258,16 +297,28 @@ class PRCommentGenerator:
             changed_files_table = self._get_changed_files_table(p, f, filtered_reports, comment_level)
             if changed_files_table:
                 detail_sections.append(changed_files_table)
+            excluded_note = self._excluded_files_note(filtered_reports)
 
             if not detail_sections and comment_level != CommentLevelEnum.FULL:
                 head += "\n\nNo rows match the selected comment level."
 
         sections = [split_table(section) for section in detail_sections]
+        if excluded_note:
+            sections.append(split_excluded(excluded_note))
         ungrouped_warning = self._get_ungrouped_reports_warning()
         if ungrouped_warning:
             sections.append(split_ungrouped(ungrouped_warning))
 
         return title, ReportParts(head, sections, _metadata_footer(self.github_server_url, self.github_repository))
+
+    def _excluded_files_note(self, reports: dict[str, EvaluatedReportCoverage]) -> str:
+        """The note naming the changed files of the shown reports that are left out of the changed-lines coverage."""
+        if not _changed_lines_enabled():
+            return ""
+        paths = sorted({key for report in reports.values() for key in report.changed_lines.excluded})
+        if not paths:
+            return ""
+        return excluded_files_note([_single_line(path) for path in paths])
 
     def _get_ungrouped_reports_warning(self) -> str:
         """Build a warning section for reports not assigned to any group.
@@ -410,6 +461,14 @@ class PRCommentGenerator:
     # | **Overall**          | 85.2%    | 80%       | +1,3%      | ✅      |
     # | **Changed Files**    | 78.4%    | 80%       | 0.3%       | ❌      |
 
+    def _changed_lines_basic_row(self, with_delta: bool) -> str:
+        """The global changed-lines row, with dashes for the threshold, status and delta; empty when unsupported."""
+        if not _changed_lines_enabled():
+            return ""
+        cells = ["**Changed Lines**", _changed_lines_cell(self.evaluator.total_coverage_changed_lines())]
+        cells += [_NOT_MEASURED] * (3 if with_delta else 2)
+        return f"\n| {' | '.join(cells)} |"
+
     def get_basic_table(self, p: str, f: str, metric: str, overall: SummaryRow, changed_files: SummaryRow) -> str:
         """Render the global summary table without baseline deltas."""
         return (
@@ -429,6 +488,7 @@ class PRCommentGenerator:
                 changed_files.threshold,
                 p if changed_files.passed else f,
             )
+            + self._changed_lines_basic_row(with_delta=False)
         )
 
     def get_basic_table_with_baseline(
@@ -484,6 +544,7 @@ class PRCommentGenerator:
                 round(diff_ch, 2),
                 p if changed_files.passed else f,
             )
+            + self._changed_lines_basic_row(with_delta=True)
         )
 
     def get_groups_table(
@@ -499,33 +560,16 @@ class PRCommentGenerator:
         if not evaluated_groups_coverage:
             return ""
 
-        has_baseline = self._has_baseline_data()
+        rows = sorted(evaluated_groups_coverage.items())
+        delta_cell = self._group_delta_cell if self._has_baseline_data() else None
+        return self._coverage_table(p, f, "Group", "-------", rows, delta_cell)
 
-        if not has_baseline:
-            s = dedent("""
-                | Group | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-                |-------|----------|-----------|--------|
-            """).strip()
-            for group_name, ev in sorted(evaluated_groups_coverage.items()):
-                cov = f"{ev.overall_coverage_reached}% / {ev.avg_changed_files_coverage_reached}%"
-                thres = f"{ev.overall_coverage_threshold}% / {ev.changed_files_threshold}%"
-                status = f"{p if ev.overall_passed else f}/{p if ev.avg_changed_files_passed else f}"
-                s += f"\n| `{_single_line(group_name)}` | {cov} | {thres} | {status} |"
-        else:
-            s = dedent("""
-                | Group | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-                |-------|----------|-----------|------------|--------|
-            """).strip()
-            for group_name, ev in sorted(evaluated_groups_coverage.items()):
-                diff_o, diff_ch = self.calculate_baseline_group_diffs(ev)
-                diff_o = round(diff_o, 2)
-                diff_ch = round(diff_ch, 2)
-                cov = f"{ev.overall_coverage_reached}% / {ev.avg_changed_files_coverage_reached}%"
-                thres = f"{ev.overall_coverage_threshold}% / {ev.changed_files_threshold}%"
-                delta = f"{'+' if diff_o > 0.001 else ''}{diff_o}% / {'+' if diff_ch > 0.001 else ''}{diff_ch}%"
-                status = f"{p if ev.overall_passed else f}/{p if ev.avg_changed_files_passed else f}"
-                s += f"\n| `{_single_line(group_name)}` | {cov} | {thres} | {delta} | {status} |"
-        return s
+    def _group_delta_cell(self, evaluated_group: EvaluatedReportCoverage) -> str:
+        """The (overall, changed files) Δ of a group row, rounded before the sign is chosen."""
+        diff_o, diff_ch = self.calculate_baseline_group_diffs(evaluated_group)
+        diff_o = round(diff_o, 2)
+        diff_ch = round(diff_ch, 2)
+        return f"{'+' if diff_o > 0.001 else ''}{diff_o}% / {'+' if diff_ch > 0.001 else ''}{diff_ch}%"
 
     def get_reports_table(
         self,
@@ -545,32 +589,7 @@ class PRCommentGenerator:
         f: str,
         evaluated_reports_coverage: Optional[dict[str, EvaluatedReportCoverage]] = None,
     ) -> str:
-        if evaluated_reports_coverage is None:
-            evaluated_reports_coverage = self.evaluator.evaluated_reports_coverage
-
-        if not evaluated_reports_coverage:
-            return ""
-
-        s = dedent("""
-            | Report | Coverage (O/Ch) | Threshold (O/Ch) | Status (O/Ch) |
-            |--------|----------|-----------|--------|
-        """).strip()
-
-        keys: list[str] = self._sorted_report_keys(evaluated_reports_coverage)
-        for key in keys:
-            evaluated_report = evaluated_reports_coverage[key]
-            o_thres = evaluated_report.overall_coverage_threshold
-            ch_thres = evaluated_report.changed_files_threshold
-
-            name = evaluated_report.name
-            overall_cov = evaluated_report.overall_coverage_reached
-            cov = f"{overall_cov}% / {evaluated_report.avg_changed_files_coverage_reached}%"
-            thres = f"{o_thres}% / {ch_thres}%"
-            status_o = p if evaluated_report.overall_passed else f
-            status_ch = p if evaluated_report.avg_changed_files_passed else f
-            s += f"\n| `{_single_line(name)}` | {cov} | {thres} | {status_o}/{status_ch} |"
-
-        return s
+        return self._reports_rows_table(p, f, evaluated_reports_coverage, None)
 
     def _generate_reports_table_with_baseline(
         self,
@@ -578,37 +597,76 @@ class PRCommentGenerator:
         f: str,
         evaluated_reports_coverage: Optional[dict[str, EvaluatedReportCoverage]] = None,
     ) -> str:
+        return self._reports_rows_table(p, f, evaluated_reports_coverage, self._report_delta_cell)
+
+    def _reports_rows_table(
+        self,
+        p: str,
+        f: str,
+        evaluated_reports_coverage: Optional[dict[str, EvaluatedReportCoverage]],
+        delta_cell: Optional[Callable[[EvaluatedReportCoverage], str]],
+    ) -> str:
         if evaluated_reports_coverage is None:
             evaluated_reports_coverage = self.evaluator.evaluated_reports_coverage
 
         if not evaluated_reports_coverage:
             return ""
 
-        s = dedent("""
-            | Report | Coverage (O/Ch) | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
-            |--------|----------|-----------|------------|--------|
-        """).strip()
+        rows = [
+            (evaluated_reports_coverage[key].name, evaluated_reports_coverage[key])
+            for key in self._sorted_report_keys(evaluated_reports_coverage)
+        ]
+        return self._coverage_table(p, f, "Report", "--------", rows, delta_cell)
 
-        keys: list[str] = self._sorted_report_keys(evaluated_reports_coverage)
-        for key in keys:
-            evaluated_report = evaluated_reports_coverage[key]
-            diff_o, diff_ch = self._calculate_baseline_report_diffs(evaluated_report)
+    def _report_delta_cell(self, evaluated_report: EvaluatedReportCoverage) -> str:
+        """The (overall, changed files) Δ of a report row; the sign is chosen before rounding."""
+        diff_o, diff_ch = self._calculate_baseline_report_diffs(evaluated_report)
+        return (
+            f"{'+' if diff_o > 0.001 else ''}{round(diff_o, 2)}%"
+            f" / {'+' if diff_ch > 0.001 else ''}{round(diff_ch, 2)}%"
+        )
 
-            o_thres = evaluated_report.overall_coverage_threshold
-            ch_thres = evaluated_report.changed_files_threshold
-
-            name = evaluated_report.name
-            overall_cov = evaluated_report.overall_coverage_reached
-            cov = f"{overall_cov}% / {evaluated_report.avg_changed_files_coverage_reached}%"
-            thres = f"{o_thres}% / {ch_thres}%"
-            delta = (
-                f"{'+' if diff_o > 0.001 else ''}{round(diff_o, 2)}%"
-                f" / {'+' if diff_ch > 0.001 else ''}{round(diff_ch, 2)}%"
-            )
-            status_o = p if evaluated_report.overall_passed else f
-            status_ch = p if evaluated_report.avg_changed_files_passed else f
-            s += f"\n| `{_single_line(name)}` | {cov} | {thres} | {delta} | {status_o}/{status_ch} |"
-
+    def _coverage_table(
+        self,
+        p: str,
+        f: str,
+        first_header: str,
+        first_separator: str,
+        rows: list[tuple[str, EvaluatedReportCoverage]],
+        delta_cell: Optional[Callable[[EvaluatedReportCoverage], str]],
+    ) -> str:
+        """Render a groups or reports table: one row per (name, evaluated coverage), Δ column when delta_cell is set."""
+        changed_lines_header = ["Changed lines"] if _changed_lines_enabled() else []
+        changed_lines_separator = ["-----------"] if _changed_lines_enabled() else []
+        if delta_cell is None:
+            header = [first_header, "Coverage (O/Ch)", *changed_lines_header, "Threshold (O/Ch)", "Status (O/Ch)"]
+            separator = [first_separator, "----------", *changed_lines_separator, "-----------", "--------"]
+        else:
+            header = [
+                first_header,
+                "Coverage (O/Ch)",
+                *changed_lines_header,
+                "Threshold (O/Ch)",
+                "Δ Coverage (O/Ch)",
+                "Status (O/Ch)",
+            ]
+            separator = [
+                first_separator,
+                "----------",
+                *changed_lines_separator,
+                "-----------",
+                "------------",
+                "--------",
+            ]
+        s = _table(header, separator)
+        for name, ev in rows:
+            cov = f"{ev.overall_coverage_reached}% / {ev.avg_changed_files_coverage_reached}%"
+            thres = f"{ev.overall_coverage_threshold}% / {ev.changed_files_threshold}%"
+            status = f"{p if ev.overall_passed else f}/{p if ev.avg_changed_files_passed else f}"
+            cells = [cov, *_changed_lines_cells(ev), thres]
+            if delta_cell is not None:
+                cells.append(delta_cell(ev))
+            s += f"\n| `{_single_line(name)}` | {' | '.join(cells)} | {status} |"
         return s
 
     def _sorted_report_keys(self, evaluated_reports_coverage: dict[str, EvaluatedReportCoverage]) -> list[str]:
@@ -652,30 +710,32 @@ class PRCommentGenerator:
         """
         Generate a table with changed files without baseline. The table contains the files from all reports.
         """
-        s = dedent("""
-            | File Path | Coverage | Threshold | Status |
-            |-----------|----------|-----------|--------|
-        """).strip()
+        changed_lines_header = ["Changed lines"] if _changed_lines_enabled() else []
+        changed_lines_separator = ["-----------"] if _changed_lines_enabled() else []
+        s = _table(
+            ["File Path", "Coverage", *changed_lines_header, "Threshold", "Status"],
+            ["-----------", "----------", *changed_lines_separator, "-----------", "--------"],
+        )
 
         if evaluated_reports_coverage is None:
             evaluated_reports_coverage = self.evaluator.evaluated_reports_coverage
 
         lines = []
         for ecr_key in evaluated_reports_coverage.keys():
-            for file_key in evaluated_reports_coverage[ecr_key].changed_files_coverage_reached.keys():
+            ecr = evaluated_reports_coverage[ecr_key]
+            for file_key in ecr.changed_files_coverage_reached.keys():
                 filename = _escape_md_link_text(os.path.basename(file_key))
                 file_hash = hashlib.sha256(file_key.encode("utf-8")).hexdigest()
                 file_as_link_to_diff = (
                     f"{self.github_server_url}/{self.github_repository}/pull/{self.pr_number}/files#diff-{file_hash}"
                 )
-
-                line = (
-                    f"\n| [{filename}]({file_as_link_to_diff})"
-                    f" | {evaluated_reports_coverage[ecr_key].changed_files_coverage_reached[file_key]}%"
-                    f" | {evaluated_reports_coverage[ecr_key].per_changed_file_threshold}%"
-                    f" | {p if evaluated_reports_coverage[ecr_key].changed_files_passed[file_key] else f} |"
-                )
-                lines.append(line)
+                cells = [
+                    f"{ecr.changed_files_coverage_reached[file_key]}%",
+                    *_file_changed_lines_cells(ecr, file_key),
+                    f"{ecr.per_changed_file_threshold}%",
+                    p if ecr.changed_files_passed[file_key] else f,
+                ]
+                lines.append(f"\n| [{filename}]({file_as_link_to_diff}) | {' | '.join(cells)} |")
 
         if len(lines) > 0:
             lines.sort()
@@ -735,10 +795,12 @@ class PRCommentGenerator:
         self, p: str, f: str, evaluated_reports_coverage: Optional[dict[str, EvaluatedReportCoverage]] = None
     ) -> str:
         """Generate a changed-files table that includes baseline deltas."""
-        s = dedent("""
-            | File Path | Coverage | Threshold | Δ Coverage | Status |
-            |-----------|----------|-----------|------------|--------|
-        """).strip()
+        changed_lines_header = ["Changed lines"] if _changed_lines_enabled() else []
+        changed_lines_separator = ["-----------"] if _changed_lines_enabled() else []
+        s = _table(
+            ["File Path", "Coverage", *changed_lines_header, "Threshold", "Δ Coverage", "Status"],
+            ["-----------", "----------", *changed_lines_separator, "-----------", "------------", "--------"],
+        )
 
         if evaluated_reports_coverage is None:
             evaluated_reports_coverage = self.evaluator.evaluated_reports_coverage
@@ -763,14 +825,14 @@ class PRCommentGenerator:
                         - bs_erc.changed_files_coverage_reached[file_key]
                     )
 
-                line = (
-                    f"\n| [{filename}]({file_as_link_to_diff})"
-                    f" | {curr_erc.changed_files_coverage_reached[file_key]}%"
-                    f" | {curr_erc.per_changed_file_threshold}%"
-                    f" | {'+' if diff > 0.001 else ''}{round(diff, 2)}%"
-                    f" | {p if curr_erc.changed_files_passed[file_key] else f} |"
-                )
-                lines.append(line)
+                cells = [
+                    f"{curr_erc.changed_files_coverage_reached[file_key]}%",
+                    *_file_changed_lines_cells(curr_erc, file_key),
+                    f"{curr_erc.per_changed_file_threshold}%",
+                    f"{'+' if diff > 0.001 else ''}{round(diff, 2)}%",
+                    p if curr_erc.changed_files_passed[file_key] else f,
+                ]
+                lines.append(f"\n| [{filename}]({file_as_link_to_diff}) | {' | '.join(cells)} |")
 
         if len(lines) > 0:
             lines.sort()

@@ -140,18 +140,29 @@ class JaCoCoReportParser:
     A class for parsing JaCoCo XML reports and creating CoverageReport instances.
     """
 
-    def __init__(self, changed_files: list[str]):
+    def __init__(self, changed_files: list[str], changed_lines: Optional[dict[str, Optional[frozenset[int]]]] = None):
+        """
+        Parameters:
+            changed_files: The PR's file names, as GitHub lists them.
+            changed_lines: Per PR file name, its added or modified new-side lines (None: unknown). None when the
+                lines are not known at all.
+        """
         self._changed_files: list[str] = changed_files
+        self._changed_lines: Optional[dict[str, Optional[frozenset[int]]]] = changed_lines
         # Built on the first source file lookup, then shared by every report this parser reads.
         self._workspace_index: Optional[dict[str, list[str]]] = None
 
-    def parse(self, report_path: str, group_name: Optional[str] = None) -> ReportFileCoverage:
+    def parse(
+        self, report_path: str, group_name: Optional[str] = None, attach_changed_lines: bool = True
+    ) -> ReportFileCoverage:
         """
         Parses the JaCoCo XML report and creates a ReportFileCoverage instance.
 
         Parameters:
             report_path: The path to the JaCoCo XML report.
             group_name: The report group this report belongs to (None if no groups configured).
+            attach_changed_lines: Whether changed files get the PR's changed lines. False for baseline reports,
+                whose line numbers would be the old file's, not the PR's new side.
 
         Returns:
             A ReportFileCoverage instance.
@@ -172,7 +183,9 @@ class JaCoCoReportParser:
 
         # Extract overall stats and changed files stats from the XML
         overall_stats: Coverage = self._extract_overall_stats(root)
-        changed_files_stats: dict[str, FileCoverage] = self._extract_changed_files_stats(root, module_directory)
+        changed_files_stats: dict[str, FileCoverage] = self._extract_changed_files_stats(
+            root, module_directory, attach_changed_lines
+        )
 
         return ReportFileCoverage(report_path, name, overall_stats, changed_files_stats, group_name)
 
@@ -263,8 +276,22 @@ class JaCoCoReportParser:
             )
         return [path for path in self._workspace_index.get(file_name, []) if _matches_changed_file(relative_path, path)]
 
+    def _pr_lines_for_key(self, key: str) -> Optional[frozenset[int]]:
+        """
+        Returns the changed lines of the one PR file a report key matches.
+
+        A key matching several PR files (a fallback key in a monorepo) or no PR file has unknown changed lines:
+        the report's line numbers cannot be scored against either file's lines.
+        """
+        if self._changed_lines is None:
+            return None
+        matches = [name for name in self._changed_files if _matches_changed_file(key, name)]
+        if len(matches) != 1:
+            return None
+        return self._changed_lines.get(matches[0])
+
     def _extract_changed_files_stats(
-        self, root: Optional[ET.Element], module_directory: Optional[str]
+        self, root: Optional[ET.Element], module_directory: Optional[str], attach_changed_lines: bool
     ) -> dict[str, FileCoverage]:
         """
         Extracts changed files coverage statistics from the XML root.
@@ -272,6 +299,7 @@ class JaCoCoReportParser:
         Paramaters:
             root: The root of the XML tree
             module_directory: The report's module directory, used to narrow matches to its module (None: no narrowing)
+            attach_changed_lines: Whether each changed file gets the PR's changed lines
 
         Returns:
             A dictionary containing the changed files coverage statistics
@@ -314,6 +342,8 @@ class JaCoCoReportParser:
                 lines: Optional[dict[int, LineCoverage]] = (
                     _parse_line_coverage(src_file, relative_path) if changed_keys else None
                 )
+                # One XML entry shared by several changed keys cannot be scored against each key's changed lines.
+                shared_source = len(changed_keys) > 1
 
                 for key in keys:
                     if key in changed_keys:
@@ -346,6 +376,9 @@ class JaCoCoReportParser:
                                 covered=self.__get_int(src_file, "CLASS", "covered"),
                             ),
                             lines=lines,
+                            changed_lines=(
+                                self._pr_lines_for_key(key) if attach_changed_lines and not shared_source else None
+                            ),
                         )
 
                         changed_files_stats[key] = file_coverage

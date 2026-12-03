@@ -25,6 +25,7 @@ from jacoco_report.model.counter import Counter
 from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
 from jacoco_report.model.report_group import ReportGroup
 from jacoco_report.utils.enums import CommentLevelEnum
+from tests.conftest import pr_files
 
 # ---------------------------------------------------------------------------
 # Helpers shared across tests
@@ -150,7 +151,7 @@ def test_global_table_diff_wrong_with_partial_baseline(jacoco_report: JaCoCoRepo
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_repository", return_value="MoranaApps/jacoco-report")
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=35)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=_CHANGED_FILES)
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files(_CHANGED_FILES))
     mocker.patch("jacoco_report.utils.github.GitHub.get_comments", return_value=[])
     mock_add_comment = mocker.patch("jacoco_report.utils.github.GitHub.add_comment", return_value=None)
 
@@ -168,19 +169,26 @@ def test_global_table_diff_wrong_with_partial_baseline(jacoco_report: JaCoCoRepo
 
     # Module A: name matched in baseline → 80.0 − 50.0 = +30.0%
     assert (
-        "| `Partial Baseline Module A` | 80.0% / 80.0% | 0.0% / 0.0% | +30.0% / +30.0% | ✅/✅ |" in generated_comment
+        "| `Partial Baseline Module A` | 80.0% / 80.0% | — | 0.0% / 0.0% | +30.0% / +30.0% | ✅/✅ |"
+        in generated_comment
     )
     # Modules B/C/D: name not in baseline → 0.0%
-    assert "| `Partial Baseline Module B` | 90.0% / 90.0% | 0.0% / 0.0% | 0.0% / 0.0% | ✅/✅ |" in generated_comment
-    assert "| `Partial Baseline Module C` | 70.0% / 70.0% | 0.0% / 0.0% | 0.0% / 0.0% | ✅/✅ |" in generated_comment
-    assert "| `Partial Baseline Module D` | 85.0% / 85.0% | 0.0% / 0.0% | 0.0% / 0.0% | ✅/✅ |" in generated_comment
+    assert (
+        "| `Partial Baseline Module B` | 90.0% / 90.0% | — | 0.0% / 0.0% | 0.0% / 0.0% | ✅/✅ |" in generated_comment
+    )
+    assert (
+        "| `Partial Baseline Module C` | 70.0% / 70.0% | — | 0.0% / 0.0% | 0.0% / 0.0% | ✅/✅ |" in generated_comment
+    )
+    assert (
+        "| `Partial Baseline Module D` | 85.0% / 85.0% | — | 0.0% / 0.0% | 0.0% / 0.0% | ✅/✅ |" in generated_comment
+    )
 
     # FileA: report in bs AND file in bs → 80.0 − 50.0 = +30.0%
-    assert "| 80.0% | 0.0% | +30.0% | ✅ |" in generated_comment
+    assert "| 80.0% | — | 0.0% | +30.0% | ✅ |" in generated_comment
     # FileB/C/D: report not in bs → 0.0%
-    assert "| 90.0% | 0.0% | 0.0% | ✅ |" in generated_comment
-    assert "| 70.0% | 0.0% | 0.0% | ✅ |" in generated_comment
-    assert "| 85.0% | 0.0% | 0.0% | ✅ |" in generated_comment
+    assert "| 90.0% | — | 0.0% | 0.0% | ✅ |" in generated_comment
+    assert "| 70.0% | — | 0.0% | 0.0% | ✅ |" in generated_comment
+    assert "| 85.0% | — | 0.0% | 0.0% | ✅ |" in generated_comment
 
 
 # ---------------------------------------------------------------------------
@@ -677,7 +685,7 @@ def test_per_file_diff_correct_and_zero_for_unmatched_reports(mocker: MockerFixt
     # FileA: Module A in bs AND FileA in bs → diff = 80.0 − 50.0 = +30.0%
     assert "+30.0%" in table
     # FileB: Module B NOT in bs → diff = 0.0%
-    assert "| 90.0% | 0.0% | 0.0% | ✅ |" in table
+    assert "| 90.0% | — | 0.0% | 0.0% | ✅ |" in table
 
 
 # ---------------------------------------------------------------------------
@@ -896,7 +904,7 @@ def test_group_flow_partial_baseline_with_explicit_per_group_baseline_paths(
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_repository", return_value="MoranaApps/jacoco-report")
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=False)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=35)
-    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_changed_files", return_value=_CHANGED_FILES)
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files(_CHANGED_FILES))
     mocker.patch("jacoco_report.utils.github.GitHub.get_comments", return_value=[])
     mock_add_comment = mocker.patch("jacoco_report.utils.github.GitHub.add_comment", return_value=None)
 
@@ -1001,4 +1009,4 @@ def test_per_file_diff_zero_when_changed_file_absent_from_baseline(mocker: Mocke
     # FileA.java: report in bs AND file in bs → 80.0 − 50.0 = +30.0%
     assert "+30.0%" in table
     # FileNew.java: report in bs but file not in bs → 0.0%
-    assert "| 75.0% | 0.0% | 0.0% | ✅ |" in table
+    assert "| 75.0% | — | 0.0% | 0.0% | ✅ |" in table
