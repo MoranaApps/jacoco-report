@@ -23,6 +23,7 @@ from jacoco_report.generator.report_body import (
     split_ungrouped,
     summary_rules,
 )
+from jacoco_report.model.changed_lines_coverage import changed_lines_passed
 from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
 from jacoco_report.utils.constants import ACTION_REPOSITORY, ACTION_REPOSITORY_URL, CHANGED_LINES_METRICS
 from jacoco_report.utils.enums import CommentLevelEnum, FailOnThresholdEnum, ReportTargetEnum
@@ -461,12 +462,22 @@ class PRCommentGenerator:
     # | **Overall**          | 85.2%    | 80%       | +1,3%      | ✅      |
     # | **Changed Files**    | 78.4%    | 80%       | 0.3%       | ❌      |
 
-    def _changed_lines_basic_row(self, with_delta: bool) -> str:
-        """The global changed-lines row, with dashes for the threshold, status and delta; empty when unsupported."""
+    def _changed_lines_basic_row(self, p: str, f: str, with_delta: bool) -> str:
+        """
+        The global changed-lines row. The threshold and status are shown only when changed-lines-threshold is set and
+        the value is measurable; otherwise they are dashes. The delta is always a dash. Empty when unsupported.
+        """
         if not _changed_lines_enabled():
             return ""
-        cells = ["**Changed Lines**", _changed_lines_cell(self.evaluator.total_coverage_changed_lines())]
-        cells += [_NOT_MEASURED] * (3 if with_delta else 2)
+        value = self.evaluator.total_coverage_changed_lines()
+        threshold = ActionInputs.get_changed_lines_threshold()
+        passed = changed_lines_passed(value, threshold)
+        threshold_cell = _NOT_MEASURED if passed is None else f"{threshold}%"
+        status_cell = _NOT_MEASURED if passed is None else (p if passed else f)
+        if with_delta:
+            cells = ["**Changed Lines**", _changed_lines_cell(value), threshold_cell, _NOT_MEASURED, status_cell]
+        else:
+            cells = ["**Changed Lines**", _changed_lines_cell(value), threshold_cell, status_cell]
         return f"\n| {' | '.join(cells)} |"
 
     def get_basic_table(self, p: str, f: str, metric: str, overall: SummaryRow, changed_files: SummaryRow) -> str:
@@ -488,7 +499,7 @@ class PRCommentGenerator:
                 changed_files.threshold,
                 p if changed_files.passed else f,
             )
-            + self._changed_lines_basic_row(with_delta=False)
+            + self._changed_lines_basic_row(p, f, with_delta=False)
         )
 
     def get_basic_table_with_baseline(
@@ -544,7 +555,7 @@ class PRCommentGenerator:
                 round(diff_ch, 2),
                 p if changed_files.passed else f,
             )
-            + self._changed_lines_basic_row(with_delta=True)
+            + self._changed_lines_basic_row(p, f, with_delta=True)
         )
 
     def get_groups_table(

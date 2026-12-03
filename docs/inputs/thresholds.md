@@ -75,10 +75,11 @@ Comma- or newline-separated list of dimension names:
 | `per-changed-file` | Global per-changed-file and per-report / per-group per-changed-file threshold |
 | `fail-unchanged` | Unchanged reports filtered by `skip-unchanged` still fail |
 | `no-decrease` | Overall coverage must not drop against `baseline-paths` by more than `max-decrease`. See [`no-decrease` rules](#no-decrease-rules) |
+| `changed-lines` | Changed-lines coverage of the run must reach `changed-lines-threshold`. See [`changed-lines-threshold`](#changed-lines-threshold) |
 
 Leave empty (`fail-on-threshold: ''`) to disable all threshold-based failures.
 
-Default: `overall,changed-files-average,per-changed-file`
+Default: `overall,changed-files-average,per-changed-file,changed-lines`
 
 Setting the value replaces the default list. To keep the other dimensions, list them as well.
 
@@ -94,6 +95,28 @@ Largest allowed drop of the overall coverage against the baseline, in percentage
 
 A float from 0 to 100, inclusive. Empty or whitespace-only means `0.0`. Other values fail validation with
 `'max-decrease' must be a float between 0 and 100 (inclusive).`
+
+### `changed-lines-threshold`
+
+Minimum coverage, in percent, of the lines the PR adds or modifies, for the run as a whole. The step fails below it
+only when `fail-on-threshold` has `changed-lines`; the input is validated either way.
+
+```text
+0     →  off (default); the Changed lines row shows `—` for threshold and status
+80    →  the run's changed-lines coverage must reach 80 %
+```
+
+A float from 0 to 100, inclusive. Empty or whitespace-only means `0`. Other values fail validation with
+`'changed-lines-threshold' must be a float between 0 and 100 (inclusive).`
+
+- The check uses the same value as the Changed lines row. A value equal to the threshold passes.
+- The Changed lines row shows the threshold and ✅/❌ only when the threshold is above `0` and a changed line is
+  measurable. Otherwise its Threshold and Status cells show `—`.
+- With no measurable changed line, the check passes.
+- The comment shows ❌ below the threshold. The step fails only when `fail-on-threshold` has `changed-lines`.
+- With `changed-lines` selected and a `metric` that has no per-line coverage (`complexity`, `method`, `class`), the
+  check is skipped and passes, and the step prints one `::notice::` that says so.
+- Groups and reports have no changed-lines threshold; see [report-groups.md](report-groups.md).
 
 ### `no-decrease` rules
 
@@ -137,8 +160,8 @@ A float from 0 to 100, inclusive. Empty or whitespace-only means `0.0`. Other va
 - `report-thresholds-default` (and per-group `thresholds`) drive the per-report and per-group rows.
 - `fail-on-threshold` controls the exit code — a dimension can appear as ❌ in the comment
   without failing the action if it is not in the `fail-on-threshold` list.
-- Changed-lines coverage (the Changed lines column and row) has no threshold and no `fail-on-threshold` value yet, so
-  it never changes a status or the exit code. It is shown for information only.
+- `changed-lines-threshold` drives the Threshold and Status cells of the Changed lines row and the `changed-lines`
+  check. It is global only.
 
 ## When to use which
 
@@ -215,7 +238,7 @@ Fails when overall coverage drops against the baseline. Set `baseline-paths` (se
 ```yaml
     exclude-paths: 'baseline/**'
     baseline-paths: 'baseline/master/jacoco/**/*.xml'
-    fail-on-threshold: 'overall,changed-files-average,per-changed-file,no-decrease'
+    fail-on-threshold: 'overall,changed-files-average,per-changed-file,changed-lines,no-decrease'
 ```
 
 ### Allow a small drop

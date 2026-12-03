@@ -135,8 +135,10 @@ The output `baseline-verified` is `true`, `false`, or empty when verification is
 Fails the step when overall coverage drops against the baseline. The base-branch reports must already be in
 `baseline/master/jacoco/` before this step, for example downloaded by an earlier step.
 
-Listing only `no-decrease` replaces the default `fail-on-threshold` list (`overall,changed-files-average,per-changed-file`).
-To keep those checks, list them too: `fail-on-threshold: 'overall,changed-files-average,per-changed-file,no-decrease'`.
+Listing only `no-decrease` replaces the default `fail-on-threshold` list
+(`overall,changed-files-average,per-changed-file,changed-lines`).
+To keep those checks, list them too:
+`fail-on-threshold: 'overall,changed-files-average,per-changed-file,changed-lines,no-decrease'`.
 
 ```yaml
 - name: Publish JaCoCo Report
@@ -220,7 +222,7 @@ jobs:
           baseline-paths: 'baseline/master/**/jacoco.xml'
           baseline-sha: ${{ github.event.pull_request.base.sha }}
           baseline-metadata-path: baseline/master/baseline-metadata.json
-          fail-on-threshold: 'overall,changed-files-average,per-changed-file,no-decrease'
+          fail-on-threshold: 'overall,changed-files-average,per-changed-file,changed-lines,no-decrease'
 ```
 
 The latest successful `master` run is not always the PR's base commit. Then the baseline is unverified and

@@ -3,7 +3,7 @@ A module that contains the ChangedLinesCoverage class.
 """
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Optional
 
 from jacoco_report.model.counter import Counter
 
@@ -84,3 +84,20 @@ class ChangedLinesCoverage:
             "files_coverage_reached": dict(self.files),
             "excluded_files": list(self.excluded),
         }
+
+
+def changed_lines_passed(value: Optional[float], threshold: float) -> Optional[bool]:
+    """
+    Decides the changed-lines threshold for the run, shared by the comment row and the gate.
+
+    Parameters:
+        value (Optional[float]): The run's changed-lines coverage in %, None when nothing is measurable.
+        threshold (float): The changed-lines-threshold in %, 0 when off.
+
+    Returns:
+        None when the gate is off (threshold 0) or there is nothing to judge (value None); otherwise
+        whether the value reaches the threshold.
+    """
+    if threshold <= 0 or value is None:
+        return None
+    return value >= threshold

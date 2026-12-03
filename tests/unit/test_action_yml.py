@@ -426,6 +426,21 @@ def test_fail_on_threshold_description_lists_no_decrease():
     assert "no-decrease" in _load_action()["inputs"]["fail-on-threshold"]["description"]
 
 
+def test_changed_lines_threshold_input_is_optional_and_defaults_to_zero():
+    # Zero turns the changed-lines check off, so callers who never set it see no new failure.
+    threshold = _load_action()["inputs"]["changed-lines-threshold"]
+    assert threshold["required"] is False
+    assert threshold["default"] == "0"
+
+
+def test_fail_on_threshold_default_includes_changed_lines():
+    assert "changed-lines" in _load_action()["inputs"]["fail-on-threshold"]["default"].split(",")
+
+
+def test_fail_on_threshold_description_lists_changed_lines():
+    assert "changed-lines" in _load_action()["inputs"]["fail-on-threshold"]["description"]
+
+
 def test_ca_bundle_input_is_optional_and_defaults_to_empty():
     ca_bundle = _load_action()["inputs"]["ca-bundle"]
     assert ca_bundle["required"] is False

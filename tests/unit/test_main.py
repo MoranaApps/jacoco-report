@@ -421,3 +421,45 @@ def test_run_sets_baseline_verified_output(mocker: MockerFixture, verified: bool
     run()
 
     mock_set_output.assert_any_call("baseline-verified", expected)
+
+
+def _run_with_changed_lines_gate(mocker: MockerFixture, *, reached: bool, fail_on_threshold: list[str]):
+    mocker.patch("main.setup_logging")
+    mocker.patch.object(ActionInputs, "validate_inputs")
+    mocker.patch.object(ActionInputs, "get_fail_on_threshold", return_value=fail_on_threshold)
+    mock_jr = mocker.patch("main.JaCoCoReport").return_value
+    mocker.patch("main.set_action_output")
+    mocker.patch("main.set_action_output_text")
+    mock_set_action_failed = mocker.patch("main.set_action_failed")
+    mock_jr.violations = ["Global changed-lines coverage 60.0 is below the threshold 80.0."]
+    mock_jr.has_operational_failure = False
+    mock_jr.reached_threshold_overall = True
+    mock_jr.reached_threshold_changed_files_average = True
+    mock_jr.reached_threshold_per_change_file = True
+    mock_jr.reached_threshold_fail_unchanged = True
+    mock_jr.reached_threshold_no_decrease = True
+    mock_jr.reached_threshold_changed_lines = reached
+
+    run()
+
+    return mock_set_action_failed
+
+
+def test_run_fail_changed_lines_level(mocker: MockerFixture):
+    mock_set_action_failed = _run_with_changed_lines_gate(
+        mocker, reached=False, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES]
+    )
+
+    mock_set_action_failed.assert_called_once_with(
+        messages=["Global changed-lines coverage 60.0 is below the threshold 80.0."], fail=True
+    )
+
+
+def test_run_changed_lines_not_selected_does_not_fail(mocker: MockerFixture):
+    mock_set_action_failed = _run_with_changed_lines_gate(
+        mocker, reached=False, fail_on_threshold=[FailOnThresholdEnum.OVERALL]
+    )
+
+    mock_set_action_failed.assert_called_once_with(
+        messages=["Global changed-lines coverage 60.0 is below the threshold 80.0."], fail=False
+    )

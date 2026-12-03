@@ -102,13 +102,14 @@ inputs:
     description: >
       Controls which threshold breaches fail the action.
       List input (comma- or newline-separated): overall, changed-files-average, per-changed-file, fail-unchanged,
-      no-decrease.
+      no-decrease, changed-lines.
       fail-unchanged applies when skip-unchanged is true and enforces overall checks for filtered reports.
       no-decrease fails when the overall coverage of the global result, a group or a report drops against its baseline
       by more than max-decrease percentage points and its missed count grows. It needs baseline-paths.
+      changed-lines fails when the changed-lines coverage of the run is below changed-lines-threshold.
       Leave empty to disable failing on threshold breaches.
     required: false
-    default: 'overall,changed-files-average,per-changed-file'
+    default: 'overall,changed-files-average,per-changed-file,changed-lines'
   max-decrease:
     description: >
       The largest drop in overall coverage, in percentage points, that fail-on-threshold no-decrease tolerates.
@@ -116,6 +117,13 @@ inputs:
       validation either way.
     required: false
     default: '0.0'
+  changed-lines-threshold:
+    description: >
+      Minimum coverage of the lines this PR adds or modifies, in percent, for the run as a whole. A float from 0 to
+      100 (inclusive). 0 turns the check off. Fails the step only when fail-on-threshold has changed-lines; an invalid
+      value fails validation either way.
+    required: false
+    default: '0'
   debug:
     description: 'Enable detail logging.'
     required: false
@@ -253,6 +261,7 @@ runs:
         INPUT_FAIL_SYMBOL: ${{ inputs.fail-symbol }}
         INPUT_FAIL_ON_THRESHOLD: ${{ inputs.fail-on-threshold }}
         INPUT_MAX_DECREASE: ${{ inputs.max-decrease }}
+        INPUT_CHANGED_LINES_THRESHOLD: ${{ inputs.changed-lines-threshold }}
         INPUT_DEBUG: ${{ inputs.debug }}
         INPUT_CA_BUNDLE: ${{ inputs.ca-bundle }}
       run: |
