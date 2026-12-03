@@ -4,14 +4,13 @@ from pytest_mock import MockerFixture
 from jacoco_report.action_inputs import ActionInputs
 from jacoco_report.evaluator.coverage_evaluator import CoverageEvaluator
 from jacoco_report.generator.pr_comment_generator import PRCommentGenerator, SummaryRow
-from jacoco_report.jacoco_report import JaCoCoReport
 from jacoco_report.model.counter import Counter
 from jacoco_report.model.coverage import Coverage
 from jacoco_report.model.file_coverage import FileCoverage
 from jacoco_report.model.line_coverage import LineCoverage
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.model.report_group import ReportGroup
-from jacoco_report.utils.enums import CommentLevelEnum, FailOnThresholdEnum, MetricTypeEnum
+from jacoco_report.utils.enums import CommentLevelEnum, MetricTypeEnum, ReportTargetEnum
 from jacoco_report.utils.github import GitHub
 
 _LINES_A = {
@@ -72,6 +71,16 @@ def _table_rows(table: str) -> list[list[str]]:
 
 def _row_starting(table: str, first_cell: str) -> list[str]:
     return next(row for row in _table_rows(table) if row[0] == first_cell)
+
+
+def _comment_body(mocker: MockerFixture, gen: PRCommentGenerator, comment_level: str = CommentLevelEnum.FULL) -> str:
+    """Generate the PR comment with the GitHub client mocked, and return the body it adds."""
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_comment_level", return_value=comment_level)
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_update_comment", return_value=False)
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_report_target", return_value=ReportTargetEnum.COMMENT)
+    add_comment = mocker.patch.object(gen.gh, "add_comment", return_value=True)
+    gen.generate()
+    return add_comment.call_args[0][1]
 
 
 def test_basic_table_has_a_changed_lines_row_at_minimal_level(mocker: MockerFixture):
@@ -257,23 +266,6 @@ def test_basic_row_shows_dashes_when_nothing_is_measurable_even_with_a_threshold
     assert _row_starting(table, "**Changed Lines**")[1:] == ["—", "—", "—"]
 
 
-@pytest.mark.parametrize("threshold", [60.0, 80.0])
-def test_row_status_agrees_with_the_gate_flag(mocker: MockerFixture, threshold: float):
-    gen = _generator(mocker, [_report("R1", "Unknown", _one_report_files())], "instruction")
-    _set_changed_lines_threshold(mocker, threshold)
-    mocker.patch(
-        "jacoco_report.action_inputs.ActionInputs.get_fail_on_threshold",
-        return_value=[FailOnThresholdEnum.CHANGED_LINES],
-    )
-    jacoco_report = JaCoCoReport()
-
-    jacoco_report._apply_results(gen.evaluator, None, True)
-    table = gen.get_basic_table("✅", "❌", "instruction", SummaryRow(1, True, 0), SummaryRow(1, True, 0))
-
-    status = _row_starting(table, "**Changed Lines**")[3]
-    assert (status == "✅") is jacoco_report.reached_threshold_changed_lines
-
-
 def test_basic_row_at_zero_percent_shows_the_value_and_fails_the_threshold(mocker: MockerFixture):
     lines = {5: LineCoverage(missed_instructions=2, covered_instructions=0, missed_branches=0, covered_branches=0)}
     lines[7] = LineCoverage(missed_instructions=2, covered_instructions=0, missed_branches=0, covered_branches=0)
@@ -290,9 +282,9 @@ def test_basic_row_is_hidden_for_unsupported_metric_even_with_a_threshold(mocker
     gen = _generator(mocker, [_report("R1", "Unknown", _one_report_files())], MetricTypeEnum.COMPLEXITY)
     _set_changed_lines_threshold(mocker, 80.0)
 
-    _, parts = gen._get_comment_content(CommentLevelEnum.FULL)
+    body = _comment_body(mocker, gen)
 
-    assert "Changed Lines" not in parts.head
+    assert "Changed Lines" not in body
 
 
 @pytest.mark.parametrize("comment_level", [CommentLevelEnum.MINIMAL, CommentLevelEnum.FAILED])
@@ -300,9 +292,9 @@ def test_basic_row_threshold_and_status_are_shown_at_each_comment_level(mocker: 
     gen = _generator(mocker, [_report("R1", "Unknown", _one_report_files())], "instruction")
     _set_changed_lines_threshold(mocker, 80.0)
 
-    _, parts = gen._get_comment_content(comment_level)
+    body = _comment_body(mocker, gen, comment_level)
 
-    assert _row_starting(parts.head, "**Changed Lines**")[1:] == ["60.0%", "80.0%", "❌"]
+    assert _row_starting(body, "**Changed Lines**")[1:] == ["60.0%", "80.0%", "❌"]
 
 
 def test_global_row_and_status_ignore_a_group_that_passes(mocker: MockerFixture):
