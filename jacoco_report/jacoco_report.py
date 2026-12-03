@@ -15,6 +15,7 @@ from jacoco_report.generator.pr_comment_generator import (
     PRCommentGenerator,
     all_filtered_summary_body,
 )
+from jacoco_report.model.changed_lines_coverage import changed_lines_passed
 from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.model.report_group import ReportGroup
@@ -22,7 +23,7 @@ from jacoco_report.parser.jacoco_report_parser import JaCoCoReportParser
 from jacoco_report.scanner.jacoco_report_input_scanner import JaCoCoReportInputScanner
 from jacoco_report.utils.constants import CHANGED_LINES_METRICS, DEFAULT_PATHS, GLOBAL_OVERALL_SCOPE_ALL
 from jacoco_report.utils.enums import CommentLevelEnum, FailOnThresholdEnum, ReportTargetEnum
-from jacoco_report.utils.gh_action import print_action_warning, write_job_summary
+from jacoco_report.utils.gh_action import print_action_notice, print_action_warning, write_job_summary
 from jacoco_report.utils.github import GitHub, get_api_url
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,7 @@ class JaCoCoReport:  # pylint: disable=too-many-instance-attributes
         self.reached_threshold_per_change_file = True
         self.reached_threshold_fail_unchanged = True
         self.reached_threshold_no_decrease = True
+        self.reached_threshold_changed_lines = True
         self.has_operational_failure = False
 
     @property
@@ -572,7 +574,8 @@ class JaCoCoReport:  # pylint: disable=too-many-instance-attributes
         The Δ comes from the same `BaselineComparison` the generator renders, so outputs and comment agree. The caller
         computes `fail_unchanged_passed`: the all-unchanged path and the main path derive it differently. The
         'no-decrease' gate also checks `unchanged_reports`, rows the evaluator leaves out, and takes `match_evidence`
-        as matches only; neither adds outputs. `include_aggregate_rows` false gates report rows only.
+        as matches only; neither adds outputs. `include_aggregate_rows` false gates the report rows and the
+        changed-lines gate, which is a global row too.
         """
         self.total_overall_coverage = evaluator.total_coverage_overall
         self.total_overall_coverage_passed = evaluator.total_coverage_overall_passed
@@ -616,6 +619,31 @@ class JaCoCoReport:  # pylint: disable=too-many-instance-attributes
                 )
                 self.violations = evaluator.violations + gate_violations
                 self.reached_threshold_no_decrease = not gate_violations
+        self._apply_changed_lines_gate(include_aggregate_rows)
+
+    def _apply_changed_lines_gate(self, include_aggregate_rows: bool) -> None:
+        """
+        Checks the run's changed-lines coverage against changed-lines-threshold (0 is off).
+
+        A value below the threshold adds a violation and clears the flag. `fail-on-threshold` decides only whether
+        main fails the step. With `changed-lines` selected and a metric that has no per-line coverage, prints one
+        notice and passes. The check is global, so it is skipped when `include_aggregate_rows` is false; the flag
+        is reset on every call, so a later run cannot keep an earlier failure.
+        """
+        self.reached_threshold_changed_lines = True
+        threshold = ActionInputs.get_changed_lines_threshold()
+        if threshold <= 0 or not include_aggregate_rows:
+            return
+        metric = ActionInputs.get_metric()
+        if metric not in CHANGED_LINES_METRICS:
+            if FailOnThresholdEnum.CHANGED_LINES in ActionInputs.get_fail_on_threshold():
+                print_action_notice(f"'changed-lines' gate skipped: metric '{metric}' has no per-line coverage.")
+            return
+        if changed_lines_passed(self.total_changed_lines_coverage, threshold) is False:
+            self.reached_threshold_changed_lines = False
+            self.violations = self.violations + [
+                f"Global changed-lines coverage {self.total_changed_lines_coverage} is below the threshold {threshold}."
+            ]
 
     @staticmethod
     def _warn_changed_lines_excluded(evaluator: CoverageEvaluator) -> None:
@@ -681,3 +709,4 @@ class JaCoCoReport:  # pylint: disable=too-many-instance-attributes
         self.reached_threshold_per_change_file = False
         self.reached_threshold_fail_unchanged = False
         self.reached_threshold_no_decrease = False
+        self.reached_threshold_changed_lines = False

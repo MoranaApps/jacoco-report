@@ -117,6 +117,10 @@ and the Reports table:
 When `report-groups` is empty, or when `comment-level` is `minimal` / `none`, the Groups table
 is omitted.
 
+`changed-lines-threshold` applies to the global Changed Lines row only. Groups and reports have no changed-lines
+threshold, so their Changed lines column shows coverage only.
+See [thresholds.md](thresholds.md#changed-lines-threshold).
+
 ## Examples
 
 ### Minimal — two groups, no per-group thresholds

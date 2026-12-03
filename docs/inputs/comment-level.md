@@ -94,7 +94,9 @@ This is the default.
 
 > - **(O)** — Overall coverage. **(Ch)** — Coverage for changed files.
 > - **Changed lines** — Coverage of only the lines the PR adds or modifies. Shown for `metric` `instruction`, `line`
->   and `branch`; `—` when nothing is measurable. See [README](../../README.md#changed-files-and-changed-lines).
+>   and `branch`; `—` when nothing is measurable. The row shows the threshold and ✅/❌ only when
+>   `changed-lines-threshold` is above `0` and a changed line is measurable. Otherwise its Threshold and
+>   Status cells are `—`. See [README](../../README.md#changed-files-and-changed-lines).
 > - **Changed-lines warning** — Lists the changed files left out of the changed-lines coverage. Shown with the detail
 >   tables, not at `minimal`.
 > - **Δ Coverage** column appears only when `baseline-paths` is configured.

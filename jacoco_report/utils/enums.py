@@ -51,3 +51,4 @@ class FailOnThresholdEnum(StrEnum):
     PER_CHANGED_FILE = "per-changed-file"
     FAIL_UNCHANGED = "fail-unchanged"
     NO_DECREASE = "no-decrease"
+    CHANGED_LINES = "changed-lines"

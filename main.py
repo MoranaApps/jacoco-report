@@ -83,6 +83,7 @@ def run() -> None:
             FailOnThresholdEnum.PER_CHANGED_FILE: jr.reached_threshold_per_change_file,
             FailOnThresholdEnum.FAIL_UNCHANGED: jr.reached_threshold_fail_unchanged,
             FailOnThresholdEnum.NO_DECREASE: jr.reached_threshold_no_decrease,
+            FailOnThresholdEnum.CHANGED_LINES: jr.reached_threshold_changed_lines,
         }
 
         # Fail if any configured threshold was not reached
