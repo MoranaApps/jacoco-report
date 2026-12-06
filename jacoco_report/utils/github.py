@@ -281,19 +281,6 @@ class GitHub:
         sha = head.get("sha") if isinstance(head, dict) else None
         return sha if isinstance(sha, str) else None
 
-    def get_pr_changed_files(self, pr_number: int) -> Optional[list[str]]:
-        """
-        Gets the list of changed files in the pull request.
-
-        Parameters:
-            pr_number (int): The PR number.
-
-        Returns:
-            Optional[list[str]]: The list of changed files in the pull request, or None if they could not be read.
-        """
-        pr_files = self.get_pr_files(pr_number)
-        return None if pr_files is None else pr_files.filenames
-
     def send_request(
         self, method: str, url: str, data: Optional[dict] = None, params: Optional[dict] = None
     ) -> Optional[requests.Response]:
