@@ -110,7 +110,7 @@ and the Reports table:
 | Report  | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Status (O/Ch) |
 |…| ← Reports table
 
-| File Path | Coverage | Changed lines | Threshold | Status |
+| File Path | Coverage | Changed lines | Uncovered lines | Threshold | Status |
 |…| ← Changed-files table
 ```
 

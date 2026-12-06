@@ -232,6 +232,55 @@ class GitHub:
             )
         return PullRequestFiles(filenames=filenames, changed_lines=changed_lines)
 
+    def get_pull_request_head_sha(self, pr_number: int) -> Optional[str]:
+        """
+        Gets the head commit SHA of the pull request from the API (pull_request.head.sha).
+
+        Parameters:
+            pr_number (int): The PR number.
+
+        Returns:
+            Optional[str]: The head SHA as sent by GitHub (not validated), or None if it could not be read.
+        """
+        repo = os.getenv("GITHUB_REPOSITORY")
+        api_url = f"{self.__gh_url}/repos/{repo}/pulls/{pr_number}"
+        logger.debug("GitHub - URL: %s", api_url)
+
+        response = self.send_request("GET", api_url)
+        if response is None:
+            logger.warning("Failed to get the pull request %s.", pr_number)
+            return None
+        try:
+            pull_request = response.json()
+        except ValueError:
+            logger.warning("The pull request %s response is not JSON.", pr_number)
+            return None
+        head = pull_request.get("head") if isinstance(pull_request, dict) else None
+        sha = head.get("sha") if isinstance(head, dict) else None
+        return sha if isinstance(sha, str) else None
+
+    def get_head_sha_from_event(self) -> Optional[str]:
+        """
+        Gets the head commit SHA of the pull request from the event payload (pull_request.head.sha).
+
+        Returns:
+            Optional[str]: The head SHA as sent by GitHub (not validated), or None when the event file is missing,
+            unreadable, or has no string SHA.
+        """
+        event_path = os.getenv("GITHUB_EVENT_PATH")
+        if not event_path:
+            return None
+        try:
+            with open(event_path, "r", encoding="utf-8") as f:
+                event_data = json.load(f)
+        except (OSError, ValueError):
+            logger.warning("Failed to read the event payload at GITHUB_EVENT_PATH.")
+            return None
+        pull_request = event_data.get("pull_request") if isinstance(event_data, dict) else None
+        head = pull_request.get("head") if isinstance(pull_request, dict) else None
+        sha = head.get("sha") if isinstance(head, dict) else None
+        return sha if isinstance(sha, str) else None
+
     def get_pr_changed_files(self, pr_number: int) -> Optional[list[str]]:
         """
         Gets the list of changed files in the pull request.

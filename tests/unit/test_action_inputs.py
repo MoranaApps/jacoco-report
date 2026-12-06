@@ -1153,6 +1153,83 @@ def test_get_baseline_paths_raw(mocker: MockerFixture):
     assert data == ActionInputs.get_baseline_paths(raw=True)
 
 
+_HEAD = "a" * 40
+_OTHER_HEAD = "b" * 40
+_HEAD_WARNING = "Head commit of PR #5 is unknown ({reason}); uncovered lines are listed without links."
+_API_REASON = "pr-number input is set, but the API gave no valid head.sha"
+_EVENT_REASON = "the event payload has no valid pull_request.head.sha"
+
+
+def test_get_head_sha_uses_the_api_when_pr_number_input_is_set(mocker: MockerFixture):
+    mocker.patch("jacoco_report.action_inputs.get_action_input", return_value="5")
+    gh = mocker.Mock(spec=GitHub)
+    gh.get_pull_request_head_sha.return_value = _HEAD
+    gh.get_head_sha_from_event.return_value = _OTHER_HEAD
+
+    assert ActionInputs.get_head_sha(gh, 5) == _HEAD
+
+    gh.get_pull_request_head_sha.assert_called_once_with(5)
+    gh.get_head_sha_from_event.assert_not_called()
+
+
+def test_get_head_sha_uses_the_event_payload_without_pr_number_input(mocker: MockerFixture):
+    mocker.patch("jacoco_report.action_inputs.get_action_input", return_value="")
+    gh = mocker.Mock(spec=GitHub)
+    gh.get_head_sha_from_event.return_value = _HEAD
+
+    assert ActionInputs.get_head_sha(gh, 5) == _HEAD
+
+    gh.get_pull_request_head_sha.assert_not_called()
+
+
+def test_get_head_sha_accepts_a_sha256_head(mocker: MockerFixture):
+    mocker.patch("jacoco_report.action_inputs.get_action_input", return_value="")
+    gh = mocker.Mock(spec=GitHub)
+    gh.get_head_sha_from_event.return_value = "c" * 64
+
+    assert ActionInputs.get_head_sha(gh, 5) == "c" * 64
+
+
+def test_get_head_sha_never_reads_github_sha(mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_SHA", _HEAD)
+    mocker.patch("jacoco_report.action_inputs.get_action_input", return_value="")
+    gh = mocker.Mock(spec=GitHub)
+    gh.get_head_sha_from_event.return_value = None
+
+    assert ActionInputs.get_head_sha(gh, 5) is None
+
+
+@pytest.mark.parametrize(
+    "bad_value",
+    ["abc", "g" * 40, "a" * 41, "a" * 40 + "\n", "a" * 40 + "/../x"],
+)
+def test_get_head_sha_rejects_an_invalid_event_value_with_one_warning(
+    mocker: MockerFixture, caplog: pytest.LogCaptureFixture, bad_value
+):
+    mocker.patch("jacoco_report.action_inputs.get_action_input", return_value="")
+    gh = mocker.Mock(spec=GitHub)
+    gh.get_head_sha_from_event.return_value = bad_value
+
+    with caplog.at_level(logging.WARNING, logger="jacoco_report.action_inputs"):
+        assert ActionInputs.get_head_sha(gh, 5) is None
+
+    warnings = [record.getMessage() for record in caplog.records if record.levelno == logging.WARNING]
+    assert warnings == [_HEAD_WARNING.format(reason=_EVENT_REASON)]
+    assert bad_value not in warnings[0]
+
+
+def test_get_head_sha_warns_when_the_api_gives_no_sha(mocker: MockerFixture, caplog: pytest.LogCaptureFixture):
+    mocker.patch("jacoco_report.action_inputs.get_action_input", return_value="5")
+    gh = mocker.Mock(spec=GitHub)
+    gh.get_pull_request_head_sha.return_value = None
+
+    with caplog.at_level(logging.WARNING, logger="jacoco_report.action_inputs"):
+        assert ActionInputs.get_head_sha(gh, 5) is None
+
+    warnings = [record.getMessage() for record in caplog.records if record.levelno == logging.WARNING]
+    assert warnings == [_HEAD_WARNING.format(reason=_API_REASON)]
+
+
 def test_get_pr_number(mocker: MockerFixture):
     mocker.patch("jacoco_report.action_inputs.get_action_input", return_value="123")
     gh = mocker.Mock(spec=GitHub)

@@ -28,8 +28,9 @@ digging through CI logs.
   var), `jacoco_report.py` (orchestrator, class `JaCoCoReport`), `scanner/` (glob-based XML
   discovery), `parser/` (JaCoCo XML → model), `evaluator/` (threshold evaluation; `baseline_comparison.py`:
   baseline matching and Δ; `baseline_verification.py`: the `baseline-sha` check), `generator/` (PR
-  comment and job summary markdown; `report_body.py`: the body parts and the cut to GitHub's limits), `model/` (data
-  classes), `utils/` (GitHub API client, GH Actions I/O, enums, constants, logging)
+  comment and job summary markdown; `report_body.py`: the body parts and the cut to GitHub's limits;
+  `uncovered_lines.py`: the Uncovered lines cell), `model/` (data classes),
+  `utils/` (GitHub API client, GH Actions I/O, enums, constants, logging)
 - `main.py` — entry point: `ActionInputs` → `JaCoCoReport` → GH Action outputs/exit code
 - `action.yml` — composite action definition: the real inputs/outputs contract; a `setup` step builds
   a venv under `$RUNNER_TEMP`, then the Run step runs `main.py` with that venv's interpreter
@@ -100,14 +101,20 @@ and pass/fail are written back via `GITHUB_OUTPUT` and the process exit code.
   `FileCoverage.changed_lines: Optional[frozenset[int]]` (10th field, default `None` = unknown): the PR's added or
   modified new-side lines of that file, set only by the parser (see Changed-lines coverage below).
   `changed_lines_counter(metric)` = `counter_for_lines(metric, changed_lines)`, `None` when either input is `None`.
+  `pr_path: Optional[str]` (default `None`): the PR file name the key matched, set with `changed_lines`, else `None`.
+  `uncovered_changed_ranges(metric)` → merged inclusive `(first, last)` ranges of the changed lines that lower the
+  changed-lines coverage: `instruction` `mi > 0`, `branch` `mb > 0`, `line` `ci == 0 and mi > 0`; a changed line
+  without a `<line>` entry never counts; two uncovered lines join one range when every line between them has no entry
+  (bridging). `[]` for no line data or a metric without a per-line mapping.
 - `ReportGroup` — a named set of path globs with optional per-group thresholds
   (`overall*changed*per-file`) and optional `baseline_paths`; a field falls back to
   `report-thresholds-default`, never to `global-thresholds`.
 - `EvaluatedReportCoverage` — a report or group after threshold evaluation: reached %, threshold,
   pass/fail, per-changed-file pass map, `changed_lines: ChangedLinesCoverage`.
 - `ChangedLinesCoverage` (`model/changed_lines_coverage.py`) — changed-lines coverage of a report, a group or the run:
-  `counter` (summed `Counter`), `files` (key → % for measurable files only), `excluded` (keys left out). `merge`,
-  `clone`, `to_dict`. `reached` = `counter.coverage()`; `measurable` = missed + covered > 0.
+  `counter` (summed `Counter`), `files` (key → % for measurable files only), `excluded` (keys left out),
+  `uncovered` (key → `UncoveredLines(path, ranges)`: the PR file name and the uncovered ranges; frozen; `add_uncovered`;
+  not in `to_dict`). `merge`, `clone`, `to_dict`. `reached` = `counter.coverage()`; `measurable` = missed + covered > 0.
 - Two independent threshold passes: **global** (`global-thresholds`: overall + changed-files-average,
   one evaluation across all reports/groups) and **per-report/group** (`report-thresholds-default` →
   group override, adds a per-changed-file check). They never fall back into each other.
@@ -128,7 +135,8 @@ and pass/fail are written back via `GITHUB_OUTPUT` and the process exit code.
 - Changed-lines outputs (additive): action output `coverage-changed-lines` (`main._changed_lines_output`, `""` for
   `None`). `reports-coverage` and `groups-coverage` entries have `changed_lines` = `ChangedLinesCoverage.to_dict()`:
   `coverage_reached`, `coverage` (`missed`, `covered`), `files_coverage_reached` (key → %), `excluded_files` (keys).
-  Always present, zeros for unsupported metrics. No `delta` key for changed lines.
+  Always present, zeros for unsupported metrics. No `delta` key for changed lines. Uncovered ranges are not in the
+  outputs JSON (`ChangedLinesCoverage.uncovered` is not in `to_dict`).
 
 ## Running it
 
@@ -136,7 +144,9 @@ Commands are in `AGENTS.md` → "This project" (wrapped by the root `Makefile`).
 locally you need every `INPUT_*` env var set (see `DEVELOPER.md` → "Run Scripts Locally" for a
 template script) plus GitHub-context vars (`GITHUB_REPOSITORY`, `GITHUB_EVENT_NAME=pull_request`)
 and a real token to call the GitHub API. The PR number comes from `INPUT_PR_NUMBER`, else a
-`GITHUB_EVENT_PATH` payload with `pull_request.number`; `GITHUB_REF` is not read. No database or other
+`GITHUB_EVENT_PATH` payload with `pull_request.number`; `GITHUB_REF` is not read. The head commit SHA (uncovered-line
+links) comes from the API when `INPUT_PR_NUMBER` is set, else from `pull_request.head.sha` in `GITHUB_EVENT_PATH`;
+`GITHUB_SHA` is not read. No database or other
 service is needed.
 
 ## Conventions
@@ -174,7 +184,10 @@ service is needed.
 - Tests that mock the PR's files patch `GitHub.get_pr_files` (not `get_pr_changed_files`), returning
   `pr_files(names, lines=None)` (`tests/conftest.py`; lines unknown by default). Integration tests use
   `mock_github_offline(mocker, changed_files, changed_lines=None)` (`tests/integration/helpers.py`): without
-  `changed_lines` each file has known lines that add nothing, so no changed-lines warning is raised.
+  `changed_lines` each file has known lines that add nothing, so no changed-lines warning is raised. It also patches
+  `GitHub.get_pull_request_head_sha` to `_OFFLINE_HEAD_SHA`. `capture_run` deletes every `INPUT_*` and `GITHUB_*`
+  var before a run, so a test without `INPUT_PR_NUMBER` must set `GITHUB_EVENT_PATH` itself (a file with
+  `pull_request.head.sha`); otherwise its head commit is unknown.
 - `tests/` is excluded from pylint (`.pylintrc` `ignore-paths=tests`) and coverage
   (`omit = ["tests/*"]`), but not from mypy: `mypy .` (with `check_untyped_defs`) type-checks the tests
   too, so a patched method used as a mock needs a `cast(MagicMock, ...)` before `.call_args` and friends.
@@ -369,6 +382,13 @@ service is needed.
 - Changed-lines coverage has one global opt-in gate, `changed-lines-threshold` (scope decided with the user: no group
   or report value). `changed-lines` is in the default `fail-on-threshold` list; with the threshold at `0` it changes
   nothing. Changed-files coverage keeps every threshold, output and JSON key unchanged.
+- Uncovered changed lines are the lines that lower the Changed lines % of the metric (`instruction` `mi > 0`, `branch`
+  `mb > 0`, `line` `ci == 0 and mi > 0`), decided with the user. Rejected: only lines that did not run.
+- The Uncovered lines column comes right after `Changed lines` and is shown whenever the metric has changed-lines
+  coverage, even when nothing is uncovered (empty cell = all covered, `—` = not measurable), decided with the user.
+  Rejected: a column only when a range exists; ranges inside the Changed lines cell.
+- Uncovered ranges bridge lines with no JaCoCo `<line>` entry (blank, comment, declaration); a line with an entry
+  splits them, decided with the user. Rejected: consecutive line numbers only.
 
 ## Invariants and gotchas
 
@@ -415,12 +435,17 @@ service is needed.
     `CHANGED_LINES_METRICS`. `changed_lines_counter` is `None` → key in `excluded`; weight 0 → nothing; else
     `files[key]` and the report's counter. Groups `merge` their reports. Global:
     `CoverageEvaluator.total_coverage_changed_lines()` merges all reports on each call (not stored), `None` when not
-    measurable; `_apply_results` stores it in `JaCoCoReport.total_changed_lines_coverage`.
+    measurable; `_apply_results` stores it in `JaCoCoReport.total_changed_lines_coverage`. A measurable file with
+    `pr_path` set and uncovered ranges also gets `add_uncovered(key, pr_path, ranges)`; no entry = nothing uncovered.
   - Warning: `JaCoCoReport._warn_changed_lines_excluded` (in `_apply_results`), once per run, for the supported metrics
     only: sorted unique excluded keys, first five, then `and N more`.
   - The gate and the row's Threshold/Status cells both call `changed_lines_passed(total, threshold)` on the same
     `total_coverage_changed_lines()` value, so they cannot disagree. Per-report and per-group thresholds never read
     changed lines.
+  - Uncovered ranges (`generator/uncovered_lines.py`, `uncovered_lines_cell`, pure): the rule and bridging live in
+    `FileCoverage.uncovered_changed_ranges`. Text `L10–L14` (en dash), `L31` for one line; anchor `#L10-L14` /
+    `#L31`; path `quote(path, safe="/")` of `pr_path`, never the report key. No blob base (unknown head SHA): the same
+    text without links. At most 10 ranges per file, then `+N more`. The `failed` clone keeps them.
 - Pylint's gate is zero messages: `.pylintrc` `fail-under=10`; CI runs pylint and uses its exit code, not a score.
 - `make lint`, `make format`, `make build` and the black step of `make check` take `$(git ls-files '*.py')`: a new
   untracked `.py` file is not linted, formatted or compiled until it is `git add`ed. pytest and `mypy .` still see it.
@@ -531,12 +556,21 @@ service is needed.
   requires outcome `failure` AND an unchanged count (proves the failure came from the `setup` check, before any venv).
 - GitHub Enterprise Server: `get_api_url()` / `get_server_url()` in `utils/github.py` read the runner default variables
   `GITHUB_API_URL` / `GITHUB_SERVER_URL` (not action inputs, deliberately not on `ActionInputs`). The API base goes into
-  `GitHub(..., api_url)` from `JaCoCoReport.run`; the server URL is read in `PRCommentGenerator.__init__` for the run and
-  changed-file links. github.com fallbacks apply only when unset or empty (local runs, tests). No hardcoded `Host`
-  header. The "Generated by" link stays on github.com.
+  `GitHub(..., api_url)` from `JaCoCoReport.run`; the server URL is read in `PRCommentGenerator.__init__` for the run
+  and for changed-file and uncovered-line links. github.com fallbacks apply only when unset or empty (local runs,
+  tests). No hardcoded `Host` header. The "Generated by" link stays on github.com.
 - The PR number has one source: `ActionInputs.get_pr_number()`, resolved once in `JaCoCoReport.run()` and passed to
   every GitHub call that needs it (`get_pr_files`, `get_comments`, `add_comment`). Nothing reads `GITHUB_REF`,
   so changed files and the comment always come from the same PR.
+- The head commit SHA (uncovered-line links) has one rule, the same source switch as the PR number:
+  `ActionInputs.get_head_sha(gh, pr_number)`. `pr-number` set → `GitHub.get_pull_request_head_sha` (API); else
+  `GitHub.get_head_sha_from_event` (`pull_request.head.sha` in `GITHUB_EVENT_PATH`). Only a value that fully matches
+  `COMMIT_SHA_REGEX` is used; otherwise `get_head_sha` logs one `logger.warning` and the ranges are plain text, the
+  run's result unchanged. The two lookups log their own failures at `warning`; `send_request` logs an HTTP error at
+  `error`, so a failed API call logs both. `GITHUB_SHA` is never read: on `pull_request` events it is the merge
+  commit, not the head commit.
+  `PRCommentGenerator._blob_base` is a cached property, resolved on first use: at most one API call and one warning
+  per generator, and none when no range is rendered.
 - `GitHub.get_pr_files()` (`utils/github.py`) returns `PullRequestFiles` (`model/pull_request_files.py`):
   `filenames` keeps every file, removed ones included, because the baseline reports go through the same
   `JaCoCoReportParser` and dropping removed files would change the baseline changed-files Δ. `changed_lines`
@@ -570,7 +604,9 @@ service is needed.
   - Global table: a `**Changed Lines**` row at every level, `minimal` included (`_changed_lines_basic_row`); its
     Δ cell is `—`; its Threshold and Status cells are `—` unless `changed_lines_passed` returns a bool, then
     `{threshold}%` and `p`/`f`. Groups and reports tables: a `Changed lines` column after `Coverage (O/Ch)`
-    (`_coverage_table`). Changed-files table: a `Changed lines` column after `Coverage`, per file.
+    (`_coverage_table`). Changed-files table: a `Changed lines` column after `Coverage`, per file, then an
+    `Uncovered lines` column (`_file_uncovered_lines_cells`): `—` when the file is not in `changed_lines.files`, empty
+    when it has no uncovered line.
   - `—` = not measurable: the report/group has no weight, or the file is excluded or has no weight. `_NOT_MEASURED`.
   - Excluded note: `excluded_files_note(paths)` and `split_excluded(note)` in `report_body.py`, a cuttable
     `<details>` section (log header `EXCLUDED_LOG_HEADER`). Placed after the detail tables, before the ungrouped

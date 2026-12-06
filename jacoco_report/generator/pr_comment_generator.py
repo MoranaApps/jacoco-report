@@ -6,6 +6,7 @@ import hashlib
 import logging
 import os
 from dataclasses import dataclass
+from functools import cached_property
 from textwrap import dedent
 from typing import Callable, Optional
 
@@ -23,6 +24,7 @@ from jacoco_report.generator.report_body import (
     split_ungrouped,
     summary_rules,
 )
+from jacoco_report.generator.uncovered_lines import UNCOVERED_LINES_HEADER, uncovered_lines_cell
 from jacoco_report.model.changed_lines_coverage import changed_lines_passed
 from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
 from jacoco_report.utils.constants import ACTION_REPOSITORY, ACTION_REPOSITORY_URL, CHANGED_LINES_METRICS
@@ -173,6 +175,26 @@ class PRCommentGenerator:
         # when it did not (None when nothing needs printing).
         self.summary_written: bool = False
         self.summary_warning: str | None = None
+
+    @cached_property
+    def _blob_base(self) -> Optional[str]:
+        """
+        The blob URL prefix of the PR's head commit, None when the head commit is unknown.
+
+        Resolved on first use, so a run with no uncovered line to link makes no API call, and the result (and
+        the warning for an unknown head) is shared by the comment and the job summary.
+        """
+        sha = ActionInputs.get_head_sha(self.gh, self.pr_number)
+        return None if sha is None else f"{self.github_server_url}/{self.github_repository}/blob/{sha}"
+
+    def _file_uncovered_lines_cells(self, coverage: EvaluatedReportCoverage, file_key: str) -> list[str]:
+        """The uncovered-lines cell of one changed file; a dash when it is not measurable, no cell for other metrics."""
+        if not _changed_lines_enabled():
+            return []
+        if file_key not in coverage.changed_lines.files:
+            return [_NOT_MEASURED]
+        entry = coverage.changed_lines.uncovered.get(file_key)
+        return [uncovered_lines_cell(entry, self._blob_base if entry is not None else None)]
 
     def generate(self) -> bool:
         """
@@ -721,8 +743,8 @@ class PRCommentGenerator:
         """
         Generate a table with changed files without baseline. The table contains the files from all reports.
         """
-        changed_lines_header = ["Changed lines"] if _changed_lines_enabled() else []
-        changed_lines_separator = ["-----------"] if _changed_lines_enabled() else []
+        changed_lines_header = ["Changed lines", UNCOVERED_LINES_HEADER] if _changed_lines_enabled() else []
+        changed_lines_separator = ["-----------", "--------------"] if _changed_lines_enabled() else []
         s = _table(
             ["File Path", "Coverage", *changed_lines_header, "Threshold", "Status"],
             ["-----------", "----------", *changed_lines_separator, "-----------", "--------"],
@@ -743,6 +765,7 @@ class PRCommentGenerator:
                 cells = [
                     f"{ecr.changed_files_coverage_reached[file_key]}%",
                     *_file_changed_lines_cells(ecr, file_key),
+                    *self._file_uncovered_lines_cells(ecr, file_key),
                     f"{ecr.per_changed_file_threshold}%",
                     p if ecr.changed_files_passed[file_key] else f,
                 ]
@@ -806,8 +829,8 @@ class PRCommentGenerator:
         self, p: str, f: str, evaluated_reports_coverage: Optional[dict[str, EvaluatedReportCoverage]] = None
     ) -> str:
         """Generate a changed-files table that includes baseline deltas."""
-        changed_lines_header = ["Changed lines"] if _changed_lines_enabled() else []
-        changed_lines_separator = ["-----------"] if _changed_lines_enabled() else []
+        changed_lines_header = ["Changed lines", UNCOVERED_LINES_HEADER] if _changed_lines_enabled() else []
+        changed_lines_separator = ["-----------", "--------------"] if _changed_lines_enabled() else []
         s = _table(
             ["File Path", "Coverage", *changed_lines_header, "Threshold", "Δ Coverage", "Status"],
             ["-----------", "----------", *changed_lines_separator, "-----------", "------------", "--------"],
@@ -839,6 +862,7 @@ class PRCommentGenerator:
                 cells = [
                     f"{curr_erc.changed_files_coverage_reached[file_key]}%",
                     *_file_changed_lines_cells(curr_erc, file_key),
+                    *self._file_uncovered_lines_cells(curr_erc, file_key),
                     f"{curr_erc.per_changed_file_threshold}%",
                     f"{'+' if diff > 0.001 else ''}{round(diff, 2)}%",
                     p if curr_erc.changed_files_passed[file_key] else f,

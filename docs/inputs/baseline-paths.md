@@ -37,7 +37,8 @@ only the current scan and does not affect the baseline scan, so exclude the base
 ## Impact
 
 - Adds a **Δ Coverage** column to all comment tables (global, groups, reports, changed-files). The Changed lines
-  column and row have no Δ; they show the PR's changed-lines coverage only, with `—` in the Δ cell.
+  column and row have no Δ; they show the PR's changed-lines coverage only, with `—` in the Δ cell. The Uncovered lines
+  column has no Δ either.
 - The column is omitted only when no baseline data exists at all.
 - Sets the outputs `coverage-overall-delta` and `coverage-changed-files-delta` (the global row's Δ,
   e.g. `-0.59`) and adds `delta` (`{"overall": …, "changed_files": …}`) to each matched entry of

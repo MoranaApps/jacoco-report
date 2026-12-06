@@ -8,6 +8,20 @@ from typing import Any, Optional
 from jacoco_report.model.counter import Counter
 
 
+@dataclass(frozen=True)
+class UncoveredLines:
+    """
+    The uncovered changed lines of one changed file, for links in the comment and job summary.
+
+    Attributes:
+        path (str): The PR file name the file key matched (the name the blob link uses).
+        ranges (tuple[tuple[int, int], ...]): Inclusive (first, last) line numbers, ascending.
+    """
+
+    path: str
+    ranges: tuple[tuple[int, int], ...]
+
+
 @dataclass
 class ChangedLinesCoverage:
     """
@@ -18,11 +32,13 @@ class ChangedLinesCoverage:
         counter (Counter): The summed counter of the measurable files.
         files (dict[str, float]): Per file key, its changed-lines coverage in %, measurable files only.
         excluded (list[str]): Keys of files whose changed lines are unknown or that have no line data, each once.
+        uncovered (dict[str, UncoveredLines]): Per file key, its uncovered changed lines. Not part of to_dict.
     """
 
     counter: Counter = field(default_factory=lambda: Counter(missed=0, covered=0))
     files: dict[str, float] = field(default_factory=dict)
     excluded: list[str] = field(default_factory=list)
+    uncovered: dict[str, UncoveredLines] = field(default_factory=dict)
 
     @property
     def reached(self) -> float:
@@ -56,6 +72,17 @@ class ChangedLinesCoverage:
         if key not in self.excluded:
             self.excluded.append(key)
 
+    def add_uncovered(self, key: str, path: str, ranges: tuple[tuple[int, int], ...]) -> None:
+        """
+        Records the uncovered changed lines of one file.
+
+        Parameters:
+            key (str): The changed file's key in the report.
+            path (str): The PR file name the key matched.
+            ranges (tuple[tuple[int, int], ...]): Inclusive (first, last) line numbers, ascending.
+        """
+        self.uncovered[key] = UncoveredLines(path=path, ranges=ranges)
+
     def merge(self, other: "ChangedLinesCoverage") -> None:
         """
         Adds another ChangedLinesCoverage into this one. The other one is not changed.
@@ -65,6 +92,11 @@ class ChangedLinesCoverage:
         """
         self.counter.append(other.counter)
         self.files.update(other.files)
+        # A file the other side measures without uncovered lines has none: its earlier ranges are stale.
+        for key in other.files:
+            if key not in other.uncovered:
+                self.uncovered.pop(key, None)
+        self.uncovered.update(other.uncovered)
         for key in other.excluded:
             self.add_excluded(key)
 
@@ -74,6 +106,7 @@ class ChangedLinesCoverage:
             counter=Counter(missed=self.counter.missed, covered=self.counter.covered),
             files=dict(self.files),
             excluded=list(self.excluded),
+            uncovered=dict(self.uncovered),
         )
 
     def to_dict(self) -> dict[str, Any]:

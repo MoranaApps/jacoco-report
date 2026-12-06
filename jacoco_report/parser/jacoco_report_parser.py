@@ -276,19 +276,23 @@ class JaCoCoReportParser:
             )
         return [path for path in self._workspace_index.get(file_name, []) if _matches_changed_file(relative_path, path)]
 
-    def _pr_lines_for_key(self, key: str) -> Optional[frozenset[int]]:
+    def _pr_file_for_key(self, key: str) -> Optional[str]:
         """
-        Returns the changed lines of the one PR file a report key matches.
+        Returns the one PR file name a report key matches, None when it matches none or several.
 
-        A key matching several PR files (a fallback key in a monorepo) or no PR file has unknown changed lines:
-        the report's line numbers cannot be scored against either file's lines.
+        A key matching several PR files (a fallback key in a monorepo) has no single PR file, so its changed
+        lines are unknown: the report's line numbers cannot be scored against either file's lines.
         """
         if self._changed_lines is None:
             return None
         matches = [name for name in self._changed_files if _matches_changed_file(key, name)]
-        if len(matches) != 1:
+        return matches[0] if len(matches) == 1 else None
+
+    def _pr_lines_of(self, pr_file: Optional[str]) -> Optional[frozenset[int]]:
+        """Returns the changed lines of a PR file, None when there is no PR file or the changed lines are unknown."""
+        if pr_file is None or self._changed_lines is None:
             return None
-        return self._changed_lines.get(matches[0])
+        return self._changed_lines.get(pr_file)
 
     def _extract_changed_files_stats(
         self, root: Optional[ET.Element], module_directory: Optional[str], attach_changed_lines: bool
@@ -348,6 +352,10 @@ class JaCoCoReportParser:
                 for key in keys:
                     if key in changed_keys:
                         logger.debug("File '%s' is in the list of changed files.", key)
+                        pr_file: Optional[str] = (
+                            self._pr_file_for_key(key) if attach_changed_lines and not shared_source else None
+                        )
+                        changed_lines: Optional[frozenset[int]] = self._pr_lines_of(pr_file)
                         file_coverage = FileCoverage(
                             file_path=file_path,
                             file_name=file_name,
@@ -376,9 +384,8 @@ class JaCoCoReportParser:
                                 covered=self.__get_int(src_file, "CLASS", "covered"),
                             ),
                             lines=lines,
-                            changed_lines=(
-                                self._pr_lines_for_key(key) if attach_changed_lines and not shared_source else None
-                            ),
+                            changed_lines=changed_lines,
+                            pr_path=pr_file if changed_lines is not None else None,
                         )
 
                         changed_files_stats[key] = file_coverage

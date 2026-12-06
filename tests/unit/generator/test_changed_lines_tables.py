@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 from pytest_mock import MockerFixture
 
@@ -19,7 +21,7 @@ _LINES_A = {
 }
 
 
-def _file(name: str, lines=None, changed_lines=None) -> FileCoverage:
+def _file(name: str, lines=None, changed_lines=None, pr_path=None) -> FileCoverage:
     counter = Counter(missed=2, covered=10)
     return FileCoverage(
         file_name=name,
@@ -32,6 +34,7 @@ def _file(name: str, lines=None, changed_lines=None) -> FileCoverage:
         clazz=counter,
         lines=lines,
         changed_lines=changed_lines,
+        pr_path=pr_path,
     )
 
 
@@ -171,7 +174,14 @@ def test_changed_files_table_has_a_changed_lines_column_per_file(mocker: MockerF
 
     table = gen.generate_changed_files_table_without_baseline("✅", "❌")
 
-    assert _table_rows(table)[0] == ["File Path", "Coverage", "Changed lines", "Threshold", "Status"]
+    assert _table_rows(table)[0] == [
+        "File Path",
+        "Coverage",
+        "Changed lines",
+        "Uncovered lines",
+        "Threshold",
+        "Status",
+    ]
     file_a = next(row for row in _table_rows(table) if row[0].startswith("[A.java]"))
     file_b = next(row for row in _table_rows(table) if row[0].startswith("[B.java]"))
     assert file_a[2] == "60.0%"
@@ -184,7 +194,15 @@ def test_changed_files_table_with_baseline_has_a_changed_lines_column(mocker: Mo
 
     table = gen.generate_changed_files_table_with_baseline("✅", "❌")
 
-    assert _table_rows(table)[0] == ["File Path", "Coverage", "Changed lines", "Threshold", "Δ Coverage", "Status"]
+    assert _table_rows(table)[0] == [
+        "File Path",
+        "Coverage",
+        "Changed lines",
+        "Uncovered lines",
+        "Threshold",
+        "Δ Coverage",
+        "Status",
+    ]
     file_a = next(row for row in _table_rows(table) if row[0].startswith("[A.java]"))
     assert file_a[2] == "60.0%"
 
@@ -320,3 +338,196 @@ def test_global_row_and_status_ignore_a_group_that_passes(mocker: MockerFixture)
 
     assert _row_starting(table, "**Changed Lines**")[1:] == ["60.0%", "80.0%", "❌"]
     assert _row_starting(gen.get_groups_table("✅", "❌"), "`g1`")[2] == "90.0%"
+
+
+# Uncovered changed lines: the column after Changed lines, the links to the head commit, and its one API call.
+
+_HEAD_SHA = "d" * 40
+_BLOB = f"https://github.com/owner/repo/blob/{_HEAD_SHA}"
+
+
+def _odd_missed_lines(count: int) -> dict[int, LineCoverage]:
+    """Odd lines missed and even lines covered, so every odd line is an uncovered range of its own."""
+    return {
+        number: (
+            LineCoverage(missed_instructions=1, covered_instructions=0, missed_branches=0, covered_branches=0)
+            if number % 2
+            else LineCoverage(missed_instructions=0, covered_instructions=1, missed_branches=0, covered_branches=0)
+        )
+        for number in range(1, count + 1)
+    }
+
+
+def _uncovered_files() -> dict[str, FileCoverage]:
+    return {
+        # line 7 missed: one range
+        "com/example/A.java": _file("A.java", _LINES_A, frozenset({5, 7}), pr_path="src/main/A.java"),
+        # every changed line covered
+        "com/example/C.java": _file("C.java", _LINES_A, frozenset({5}), pr_path="src/main/C.java"),
+        # changed lines unknown: excluded
+        "com/example/B.java": _file("B.java", _LINES_A, None),
+        # thirteen uncovered ranges: ten links and "+3 more"
+        "com/example/D.java": _file(
+            "D.java", _odd_missed_lines(25), frozenset(range(1, 26)), pr_path="src/main/D.java"
+        ),
+    }
+
+
+def _uncovered_generator(
+    mocker: MockerFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    files: dict[str, FileCoverage] | None = None,
+    head_sha: str | None = _HEAD_SHA,
+    server_url: str = "https://github.com",
+    thresholds=(0.0, 0.0, 0.0),
+) -> PRCommentGenerator:
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
+    monkeypatch.setenv("GITHUB_SERVER_URL", server_url)
+    monkeypatch.delenv("INPUT_PR_NUMBER", raising=False)
+    gen = _generator(mocker, [_report("R1", "Unknown", files or _uncovered_files())], "instruction", thresholds)
+    gen.gh.get_head_sha_from_event.return_value = head_sha
+    return gen
+
+
+def _uncovered_cell(table: str, file_name: str, column: int) -> str:
+    row = next(row for row in _table_rows(table) if row[0].startswith(f"[{file_name}]"))
+    return row[column]
+
+
+def test_uncovered_cell_links_each_range_to_the_head_commit(mocker: MockerFixture, monkeypatch):
+    gen = _uncovered_generator(mocker, monkeypatch)
+
+    table = gen.generate_changed_files_table_without_baseline("✅", "❌")
+
+    assert _uncovered_cell(table, "A.java", 3) == f"[L7]({_BLOB}/src/main/A.java#L7)"
+
+
+def test_fully_covered_file_has_an_empty_uncovered_cell(mocker: MockerFixture, monkeypatch):
+    gen = _uncovered_generator(mocker, monkeypatch)
+
+    table = gen.generate_changed_files_table_without_baseline("✅", "❌")
+
+    assert _uncovered_cell(table, "C.java", 2) == "100.0%"
+    assert _uncovered_cell(table, "C.java", 3) == ""
+
+
+def test_excluded_file_shows_a_dash_in_the_uncovered_column(mocker: MockerFixture, monkeypatch):
+    gen = _uncovered_generator(mocker, monkeypatch)
+
+    table = gen.generate_changed_files_table_without_baseline("✅", "❌")
+
+    assert _uncovered_cell(table, "B.java", 3) == "—"
+
+
+def test_more_than_ten_ranges_list_ten_links_and_count_the_rest(mocker: MockerFixture, monkeypatch):
+    gen = _uncovered_generator(mocker, monkeypatch)
+
+    cell = _uncovered_cell(gen.generate_changed_files_table_without_baseline("✅", "❌"), "D.java", 3)
+
+    assert cell.endswith(f", +3 more")
+    assert cell.count("](") == 10
+    assert cell.startswith(f"[L1]({_BLOB}/src/main/D.java#L1), ")
+
+
+def test_head_commit_is_resolved_once_for_all_rows(mocker: MockerFixture, monkeypatch):
+    gen = _uncovered_generator(mocker, monkeypatch)
+    lookup = mocker.patch.object(gen.gh, "get_head_sha_from_event", return_value=_HEAD_SHA)
+
+    gen.generate_changed_files_table_without_baseline("✅", "❌")
+    gen.generate_changed_files_table_without_baseline("✅", "❌")
+
+    lookup.assert_called_once()
+
+
+def test_head_commit_is_not_resolved_when_no_range_is_shown(mocker: MockerFixture, monkeypatch):
+    files = {key: value for key, value in _uncovered_files().items() if key.endswith(("B.java", "C.java"))}
+    gen = _uncovered_generator(mocker, monkeypatch, files=files)
+    lookup = mocker.patch.object(gen.gh, "get_head_sha_from_event", return_value=_HEAD_SHA)
+
+    gen.generate_changed_files_table_without_baseline("✅", "❌")
+
+    lookup.assert_not_called()
+
+
+def test_unknown_head_commit_gives_plain_ranges_and_one_warning(
+    mocker: MockerFixture, monkeypatch, caplog: pytest.LogCaptureFixture
+):
+    gen = _uncovered_generator(mocker, monkeypatch, head_sha=None)
+
+    with caplog.at_level(logging.WARNING, logger="jacoco_report.action_inputs"):
+        table = gen.generate_changed_files_table_without_baseline("✅", "❌")
+        gen.generate_changed_files_table_without_baseline("✅", "❌")
+
+    assert _uncovered_cell(table, "A.java", 3) == "L7"
+    warnings = [record for record in caplog.records if record.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "event payload has no valid pull_request.head.sha" in warnings[0].getMessage()
+
+
+def test_ghes_links_use_the_server_url(mocker: MockerFixture, monkeypatch):
+    gen = _uncovered_generator(mocker, monkeypatch, server_url="https://ghes.example.com")
+
+    table = gen.generate_changed_files_table_without_baseline("✅", "❌")
+
+    assert _uncovered_cell(table, "A.java", 3) == (
+        f"[L7](https://ghes.example.com/owner/repo/blob/{_HEAD_SHA}/src/main/A.java#L7)"
+    )
+
+
+def test_changed_files_table_with_baseline_links_the_uncovered_ranges(mocker: MockerFixture, monkeypatch):
+    gen = _uncovered_generator(mocker, monkeypatch)
+    mocker.patch.object(PRCommentGenerator, "_has_baseline_data", return_value=True)
+
+    table = gen.generate_changed_files_table_with_baseline("✅", "❌")
+
+    assert _uncovered_cell(table, "A.java", 3) == f"[L7]({_BLOB}/src/main/A.java#L7)"
+
+
+def test_failed_level_keeps_the_links_of_failing_files(mocker: MockerFixture, monkeypatch):
+    gen = _uncovered_generator(mocker, monkeypatch, thresholds=(0.0, 0.0, 99.0))
+
+    body = _comment_body(mocker, gen, CommentLevelEnum.FAILED)
+
+    assert _uncovered_cell(body, "A.java", 3) == f"[L7]({_BLOB}/src/main/A.java#L7)"
+    assert _uncovered_cell(body, "D.java", 3).startswith(f"[L1]({_BLOB}/src/main/D.java#L1), ")
+
+
+_API_SHA = "a" * 40
+_EVENT_SHA = "e" * 40
+
+
+def test_pr_number_input_takes_the_head_sha_from_the_api_not_the_event(mocker: MockerFixture, monkeypatch):
+    gen = _uncovered_generator(mocker, monkeypatch)
+    monkeypatch.setenv("INPUT_PR_NUMBER", "1")
+    api = mocker.patch.object(gen.gh, "get_pull_request_head_sha", return_value=_API_SHA)
+    event = mocker.patch.object(gen.gh, "get_head_sha_from_event", return_value=_EVENT_SHA)
+
+    table = gen.generate_changed_files_table_without_baseline("✅", "❌")
+
+    assert _uncovered_cell(table, "A.java", 3) == (
+        f"[L7](https://github.com/owner/repo/blob/{_API_SHA}/src/main/A.java#L7)"
+    )
+    api.assert_called_once_with(1)
+    event.assert_not_called()
+
+
+@pytest.mark.parametrize("metric", [MetricTypeEnum.COMPLEXITY, MetricTypeEnum.METHOD, MetricTypeEnum.CLASS])
+def test_metric_without_line_mapping_has_no_uncovered_column_in_changed_files_table(mocker: MockerFixture, metric):
+    gen = _generator(mocker, [_report("R1", "Unknown", _uncovered_files())], metric)
+    lookup = mocker.patch.object(gen.gh, "get_pull_request_head_sha", return_value=_API_SHA)
+
+    without_baseline = gen.generate_changed_files_table_without_baseline("✅", "❌")
+    mocker.patch.object(PRCommentGenerator, "_has_baseline_data", return_value=True)
+    with_baseline = gen.generate_changed_files_table_with_baseline("✅", "❌")
+
+    assert _table_rows(without_baseline)[0] == ["File Path", "Coverage", "Threshold", "Status"]
+    assert _table_rows(with_baseline)[0] == ["File Path", "Coverage", "Threshold", "Δ Coverage", "Status"]
+    assert "Uncovered" not in without_baseline + with_baseline
+    assert "/blob/" not in without_baseline + with_baseline
+    # Each file row has one cell per header column: no stray dash cell for the uncovered column.
+    for table, header in ((without_baseline, 4), (with_baseline, 5)):
+        rows = _table_rows(table)
+        file_rows = [row for row in rows if row[0].startswith("[")]
+        assert file_rows
+        assert {len(row) for row in file_rows} == {header}
+    lookup.assert_not_called()

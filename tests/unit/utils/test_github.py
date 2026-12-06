@@ -1,4 +1,5 @@
 import io
+import json
 import logging
 import os
 import ssl
@@ -975,3 +976,127 @@ def test_get_pr_files_no_cap_warning_below_the_file_cap(mocker: MockerFixture, m
         github.get_pr_files(1)
 
     assert [r for r in caplog.records if r.levelno == logging.WARNING] == []
+
+
+# get_head_sha_from_event and get_pull_request_head_sha
+
+_HEAD_SHA = "a" * 40
+
+
+def _event_file(tmp_path, payload: str) -> str:
+    path = tmp_path / "event.json"
+    path.write_text(payload, encoding="utf-8")
+    return str(path)
+
+
+def test_head_sha_from_event_reads_pull_request_head_sha(tmp_path, monkeypatch):
+    payload = json.dumps({"pull_request": {"number": 1, "head": {"sha": _HEAD_SHA}}})
+    monkeypatch.setenv("GITHUB_EVENT_PATH", _event_file(tmp_path, payload))
+
+    assert GitHub("fake_token").get_head_sha_from_event() == _HEAD_SHA
+
+
+def test_head_sha_from_event_is_none_without_event_path(monkeypatch):
+    monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+
+    assert GitHub("fake_token").get_head_sha_from_event() is None
+
+
+def test_head_sha_from_event_is_none_when_the_file_is_missing(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(tmp_path / "missing.json"))
+
+    assert GitHub("fake_token").get_head_sha_from_event() is None
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "{not json",
+        '{"pull_request": {"number": 1}}',
+        '{"pull_request": {"head": {"ref": "main"}}}',
+        '{"pull_request": {"head": {"sha": 12345}}}',
+        '{"not_a_pull_request": {}}',
+        "[]",
+    ],
+)
+def test_head_sha_from_event_is_none_when_payload_has_no_string_sha(tmp_path, monkeypatch, payload):
+    monkeypatch.setenv("GITHUB_EVENT_PATH", _event_file(tmp_path, payload))
+
+    assert GitHub("fake_token").get_head_sha_from_event() is None
+
+
+def test_pull_request_head_sha_reads_the_pr_from_the_api(mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    response = mocker.Mock()
+    response.json.return_value = {"number": 7, "head": {"sha": _HEAD_SHA}}
+    send_request = mocker.patch.object(GitHub, "send_request", return_value=response)
+
+    assert GitHub("fake_token").get_pull_request_head_sha(7) == _HEAD_SHA
+
+    method, url = send_request.call_args.args[:2]
+    assert method == "GET"
+    assert url.endswith("/repos/fake_repo/pulls/7")
+
+
+def test_pull_request_head_sha_is_none_when_the_request_fails(mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    mocker.patch.object(GitHub, "send_request", return_value=None)
+
+    assert GitHub("fake_token").get_pull_request_head_sha(7) is None
+
+
+def test_pull_request_head_sha_is_none_when_the_response_has_no_head(mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    response = mocker.Mock()
+    response.json.return_value = {"number": 7}
+    mocker.patch.object(GitHub, "send_request", return_value=response)
+
+    assert GitHub("fake_token").get_pull_request_head_sha(7) is None
+
+
+def test_pull_request_head_sha_is_none_when_the_body_is_not_json(mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    response = mocker.Mock()
+    response.json.side_effect = ValueError("not json")
+    mocker.patch.object(GitHub, "send_request", return_value=response)
+
+    assert GitHub("fake_token").get_pull_request_head_sha(7) is None
+
+
+def test_head_sha_from_event_logs_an_unreadable_payload_as_warning_not_error(tmp_path, monkeypatch, caplog):
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(tmp_path / "missing.json"))
+
+    with caplog.at_level(logging.DEBUG, logger="jacoco_report.utils.github"):
+        GitHub("fake_token").get_head_sha_from_event()
+
+    levels = [r.levelno for r in caplog.records if r.name == "jacoco_report.utils.github"]
+    assert logging.WARNING in levels
+    assert logging.ERROR not in levels
+
+
+def test_pull_request_head_sha_logs_a_failed_request_as_warning_not_error(mocker: MockerFixture, monkeypatch, caplog):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    mocker.patch.object(GitHub, "send_request", return_value=None)
+
+    with caplog.at_level(logging.DEBUG, logger="jacoco_report.utils.github"):
+        GitHub("fake_token").get_pull_request_head_sha(7)
+
+    levels = [r.levelno for r in caplog.records if r.name == "jacoco_report.utils.github"]
+    assert logging.WARNING in levels
+    assert logging.ERROR not in levels
+
+
+def test_pull_request_head_sha_logs_a_non_json_response_as_warning_not_error(
+    mocker: MockerFixture, monkeypatch, caplog
+):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    response = mocker.Mock()
+    response.json.side_effect = ValueError("not json")
+    mocker.patch.object(GitHub, "send_request", return_value=response)
+
+    with caplog.at_level(logging.DEBUG, logger="jacoco_report.utils.github"):
+        GitHub("fake_token").get_pull_request_head_sha(7)
+
+    levels = [r.levelno for r in caplog.records if r.name == "jacoco_report.utils.github"]
+    assert logging.WARNING in levels
+    assert logging.ERROR not in levels

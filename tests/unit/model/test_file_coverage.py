@@ -221,3 +221,104 @@ def test_changed_lines_counter_is_none_for_metrics_without_line_mapping(metric_t
 
 def test_not_equal_when_only_changed_lines_differ():
     assert _file_with_changed_lines(None, frozenset({5})) != _file_with_changed_lines(None, frozenset({6}))
+
+
+# pr_path and uncovered_changed_ranges
+
+
+def test_pr_path_defaults_to_none():
+    assert FileCoverage("n", "p", *_counters()).pr_path is None
+
+
+def _file_for_uncovered(lines, changed_lines):
+    instruction, branch, line, complexity, method, clazz = _counters()
+    return FileCoverage(
+        "n",
+        "p",
+        instruction,
+        branch,
+        line,
+        complexity,
+        method,
+        clazz,
+        lines=lines,
+        changed_lines=changed_lines,
+        pr_path="src/n.java",
+    )
+
+
+# 10 covered; 11 partly covered (instruction and branch missed, line covered); 12 has an entry with no
+# counter; 13 missed; 14 only a branch missed; 15 changed with no entry.
+_RULE_LINES = {
+    10: LineCoverage(missed_instructions=0, covered_instructions=3, missed_branches=0, covered_branches=2),
+    11: LineCoverage(missed_instructions=2, covered_instructions=1, missed_branches=1, covered_branches=0),
+    12: LineCoverage(missed_instructions=0, covered_instructions=0, missed_branches=0, covered_branches=0),
+    13: LineCoverage(missed_instructions=4, covered_instructions=0, missed_branches=0, covered_branches=0),
+    14: LineCoverage(missed_instructions=0, covered_instructions=0, missed_branches=2, covered_branches=0),
+}
+
+
+@pytest.mark.parametrize(
+    ("metric_type", "expected"),
+    [
+        ("instruction", [(11, 11), (13, 13)]),
+        ("branch", [(11, 11), (14, 14)]),
+        ("line", [(13, 13)]),
+    ],
+)
+def test_uncovered_ranges_follow_the_metric_rule(metric_type, expected):
+    file_coverage = _file_for_uncovered(_RULE_LINES, frozenset({10, 11, 12, 13, 14, 15}))
+
+    assert file_coverage.uncovered_changed_ranges(metric_type) == expected
+
+
+@pytest.mark.parametrize("metric_type", ["complexity", "method", "class", "unknown"])
+def test_uncovered_ranges_are_empty_for_metrics_without_line_mapping(metric_type):
+    file_coverage = _file_for_uncovered(_RULE_LINES, frozenset({11, 13}))
+
+    assert file_coverage.uncovered_changed_ranges(metric_type) == []
+
+
+def test_uncovered_ranges_are_empty_without_changed_lines_or_line_data():
+    assert _file_for_uncovered(_RULE_LINES, None).uncovered_changed_ranges("instruction") == []
+    assert _file_for_uncovered(None, frozenset({13})).uncovered_changed_ranges("instruction") == []
+
+
+def test_uncovered_ranges_are_empty_when_every_changed_line_is_covered():
+    file_coverage = _file_for_uncovered(_RULE_LINES, frozenset({10, 12, 15}))
+
+    assert file_coverage.uncovered_changed_ranges("instruction") == []
+
+
+def test_uncovered_ranges_bridge_a_gap_without_line_entries():
+    # 21 is changed but has no <line> entry (blank line or comment), so 20 and 22 join into one range.
+    lines = {
+        20: LineCoverage(missed_instructions=1, covered_instructions=0, missed_branches=0, covered_branches=0),
+        22: LineCoverage(missed_instructions=1, covered_instructions=0, missed_branches=0, covered_branches=0),
+    }
+    file_coverage = _file_for_uncovered(lines, frozenset({22, 20, 21}))
+
+    assert file_coverage.uncovered_changed_ranges("instruction") == [(20, 22)]
+
+
+def test_uncovered_ranges_split_at_an_unchanged_line_with_an_entry():
+    # 21 has a <line> entry but is not changed: it is covered, so 20 and 22 stay apart.
+    lines = {
+        20: LineCoverage(missed_instructions=1, covered_instructions=0, missed_branches=0, covered_branches=0),
+        21: LineCoverage(missed_instructions=0, covered_instructions=1, missed_branches=0, covered_branches=0),
+        22: LineCoverage(missed_instructions=1, covered_instructions=0, missed_branches=0, covered_branches=0),
+    }
+    file_coverage = _file_for_uncovered(lines, frozenset({20, 22}))
+
+    assert file_coverage.uncovered_changed_ranges("instruction") == [(20, 20), (22, 22)]
+
+
+def test_uncovered_ranges_split_at_a_covered_changed_line():
+    lines = {
+        20: LineCoverage(missed_instructions=1, covered_instructions=0, missed_branches=0, covered_branches=0),
+        21: LineCoverage(missed_instructions=0, covered_instructions=1, missed_branches=0, covered_branches=0),
+        22: LineCoverage(missed_instructions=1, covered_instructions=0, missed_branches=0, covered_branches=0),
+    }
+    file_coverage = _file_for_uncovered(lines, frozenset({20, 21, 22}))
+
+    assert file_coverage.uncovered_changed_ranges("instruction") == [(20, 20), (22, 22)]

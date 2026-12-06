@@ -10,10 +10,10 @@
 |--------|----------|-----------|-----------|------------|--------|
 | `Changed Lines Report` | 70.0% / 70.0% | 63.64% | 0.0% / 0.0% | +20.0% / +20.0% | ✅/✅ |
 
-| File Path | Coverage | Changed lines | Threshold | Δ Coverage | Status |
-|-----------|----------|-----------|-----------|------------|--------|
-| [Covered.java](https://github.com/owner/repo/pull/1/files#diff-341e3977efe034c477254fc8444951673fbbf10746d0a3590bb33979643f6348) | 75.0% | 63.64% | 0.0% | +25.0% | ✅ |
-| [Excluded.java](https://github.com/owner/repo/pull/1/files#diff-ea08eb9c8c17d789d887ff91c84d02efb4c7beb3800905770cf96e37d47fbd50) | 50.0% | — | 0.0% | 0.0% | ✅ |
+| File Path | Coverage | Changed lines | Uncovered lines | Threshold | Δ Coverage | Status |
+|-----------|----------|-----------|--------------|-----------|------------|--------|
+| [Covered.java](https://github.com/owner/repo/pull/1/files#diff-341e3977efe034c477254fc8444951673fbbf10746d0a3590bb33979643f6348) | 75.0% | 63.64% | [L11](https://github.com/owner/repo/blob/0123456789abcdef0123456789abcdef01234567/com/example/changed/Covered.java#L11), [L13](https://github.com/owner/repo/blob/0123456789abcdef0123456789abcdef01234567/com/example/changed/Covered.java#L13) | 0.0% | +25.0% | ✅ |
+| [Excluded.java](https://github.com/owner/repo/pull/1/files#diff-ea08eb9c8c17d789d887ff91c84d02efb4c7beb3800905770cf96e37d47fbd50) | 50.0% | — | — | 0.0% | 0.0% | ✅ |
 
 <details><summary>⚠️ Warning: 1 changed file(s) not in changed-lines coverage</summary>
 

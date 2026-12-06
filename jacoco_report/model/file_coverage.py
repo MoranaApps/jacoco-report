@@ -12,6 +12,28 @@ from jacoco_report.model.line_coverage import LineCoverage
 from jacoco_report.utils.enums import MetricTypeEnum
 
 
+def _is_uncovered(line: LineCoverage, metric_type: str) -> bool:
+    """
+    Tells whether a line lowers the changed-lines coverage of the metric (see FileCoverage.uncovered_changed_ranges).
+
+    Parameters:
+        line (LineCoverage): The line's JaCoCo counters
+        metric_type (str): The name of the metric
+
+    Returns:
+        bool: False for a metric without a per-line mapping
+    """
+    match metric_type:
+        case MetricTypeEnum.INSTRUCTION.value:
+            return line.missed_instructions > 0
+        case MetricTypeEnum.BRANCH.value:
+            return line.missed_branches > 0
+        case MetricTypeEnum.LINE.value:
+            return line.covered_instructions == 0 and line.missed_instructions > 0
+        case _:
+            return False
+
+
 @dataclass
 class _FileLocation:
     """
@@ -33,10 +55,42 @@ class FileCoverage(Coverage, _FileLocation):
     lines: the per-line counters keyed by line number, or None when the line data is unavailable.
     changed_lines: the line numbers the pull request adds or modifies in this file, or None when unknown
     (no PR patch, a fallback key matching several PR files, or a baseline report).
+    pr_path: the PR file name the key matched (the one whose changed_lines apply), None whenever changed_lines is None.
     """
 
     lines: Optional[dict[int, LineCoverage]] = None
     changed_lines: Optional[frozenset[int]] = None
+    pr_path: Optional[str] = None
+
+    def uncovered_changed_ranges(self, metric_type: str) -> list[tuple[int, int]]:
+        """
+        Returns the changed lines that lower the changed-lines coverage of the metric, as merged line ranges.
+
+        Per metric: instruction counts a line with missed instructions, branch one with missed branches, line one
+        with no covered instruction and some missed. A changed line without a <line> entry never counts. Two
+        uncovered lines join one range when every line between them has no <line> entry.
+
+        Parameters:
+            metric_type (str): The name of the metric (instruction, branch or line)
+
+        Returns:
+            list[tuple[int, int]]: Inclusive (first, last) line numbers in ascending order; empty when there is no
+            changed-line or line data, or the metric has no per-line mapping
+        """
+        if self.lines is None or self.changed_lines is None:
+            return []
+        uncovered = sorted(
+            number
+            for number in self.changed_lines
+            if number in self.lines and _is_uncovered(self.lines[number], metric_type)
+        )
+        ranges: list[tuple[int, int]] = []
+        for number in uncovered:
+            if ranges and not any(between in self.lines for between in range(ranges[-1][1] + 1, number)):
+                ranges[-1] = (ranges[-1][0], number)
+            else:
+                ranges.append((number, number))
+        return ranges
 
     def changed_lines_counter(self, metric_type: str) -> Optional[Counter]:
         """
