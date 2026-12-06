@@ -1,6 +1,7 @@
 import logging
 
 import pytest
+import requests
 from pytest_mock import MockerFixture
 
 from jacoco_report.action_inputs import ActionInputs
@@ -1228,6 +1229,45 @@ def test_get_head_sha_warns_when_the_api_gives_no_sha(mocker: MockerFixture, cap
 
     warnings = [record.getMessage() for record in caplog.records if record.levelno == logging.WARNING]
     assert warnings == [_HEAD_WARNING.format(reason=_API_REASON)]
+
+
+def _warning_records(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """Messages of every WARNING record, from any logger."""
+    return [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+
+
+def test_get_head_sha_unreadable_event_file_logs_one_warning(tmp_path, monkeypatch, caplog):
+    monkeypatch.delenv("INPUT_PR_NUMBER", raising=False)
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(tmp_path / "missing.json"))
+    caplog.set_level(logging.DEBUG)
+
+    assert ActionInputs.get_head_sha(GitHub("fake_token"), 5) is None
+
+    assert _warning_records(caplog) == [_HEAD_WARNING.format(reason=_EVENT_REASON)]
+
+
+def test_get_head_sha_non_json_api_response_logs_one_warning(mocker: MockerFixture, monkeypatch, caplog):
+    monkeypatch.setenv("INPUT_PR_NUMBER", "5")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    response = mocker.Mock(status_code=200)
+    response.json.side_effect = ValueError("not json")
+    mocker.patch("requests.Session.get", return_value=response)
+    caplog.set_level(logging.DEBUG)
+
+    assert ActionInputs.get_head_sha(GitHub("fake_token"), 5) is None
+
+    assert _warning_records(caplog) == [_HEAD_WARNING.format(reason=_API_REASON)]
+
+
+def test_get_head_sha_failed_api_request_logs_one_warning(mocker: MockerFixture, monkeypatch, caplog):
+    monkeypatch.setenv("INPUT_PR_NUMBER", "5")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    mocker.patch("requests.Session.get", side_effect=requests.ConnectionError("network down"))
+    caplog.set_level(logging.DEBUG)
+
+    assert ActionInputs.get_head_sha(GitHub("fake_token"), 5) is None
+
+    assert _warning_records(caplog) == [_HEAD_WARNING.format(reason=_API_REASON)]
 
 
 def test_get_pr_number(mocker: MockerFixture):

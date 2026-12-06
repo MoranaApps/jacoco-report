@@ -565,9 +565,9 @@ service is needed.
 - The head commit SHA (uncovered-line links) has one rule, the same source switch as the PR number:
   `ActionInputs.get_head_sha(gh, pr_number)`. `pr-number` set → `GitHub.get_pull_request_head_sha` (API); else
   `GitHub.get_head_sha_from_event` (`pull_request.head.sha` in `GITHUB_EVENT_PATH`). Only a value that fully matches
-  `COMMIT_SHA_REGEX` is used; otherwise `get_head_sha` logs one `logger.warning` and the ranges are plain text, the
-  run's result unchanged. The two lookups log their own failures at `warning`; `send_request` logs an HTTP error at
-  `error`, so a failed API call logs both. `GITHUB_SHA` is never read: on `pull_request` events it is the merge
+  `COMMIT_SHA_REGEX` is used; otherwise `get_head_sha` logs its one `logger.warning` and the ranges are plain text, the
+  run's result unchanged. The two lookups log their own failures at `debug`; a failed API call also logs
+  `send_request`'s `error` line. `GITHUB_SHA` is never read: on `pull_request` events it is the merge
   commit, not the head commit.
   `PRCommentGenerator._blob_base` is a cached property, resolved on first use: at most one API call and one warning
   per generator, and none when no range is rendered.

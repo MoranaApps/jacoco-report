@@ -248,12 +248,12 @@ class GitHub:
 
         response = self.send_request("GET", api_url)
         if response is None:
-            logger.warning("Failed to get the pull request %s.", pr_number)
+            logger.debug("Failed to get the pull request %s.", pr_number)
             return None
         try:
             pull_request = response.json()
         except ValueError:
-            logger.warning("The pull request %s response is not JSON.", pr_number)
+            logger.debug("The pull request %s response is not JSON.", pr_number)
             return None
         head = pull_request.get("head") if isinstance(pull_request, dict) else None
         sha = head.get("sha") if isinstance(head, dict) else None
@@ -274,7 +274,7 @@ class GitHub:
             with open(event_path, "r", encoding="utf-8") as f:
                 event_data = json.load(f)
         except (OSError, ValueError):
-            logger.warning("Failed to read the event payload at GITHUB_EVENT_PATH.")
+            logger.debug("Failed to read the event payload at GITHUB_EVENT_PATH.")
             return None
         pull_request = event_data.get("pull_request") if isinstance(event_data, dict) else None
         head = pull_request.get("head") if isinstance(pull_request, dict) else None

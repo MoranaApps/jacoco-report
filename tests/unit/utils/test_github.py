@@ -1063,18 +1063,19 @@ def test_pull_request_head_sha_is_none_when_the_body_is_not_json(mocker: MockerF
     assert GitHub("fake_token").get_pull_request_head_sha(7) is None
 
 
-def test_head_sha_from_event_logs_an_unreadable_payload_as_warning_not_error(tmp_path, monkeypatch, caplog):
+def test_head_sha_from_event_logs_an_unreadable_payload_at_debug_level(tmp_path, monkeypatch, caplog):
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(tmp_path / "missing.json"))
 
     with caplog.at_level(logging.DEBUG, logger="jacoco_report.utils.github"):
         GitHub("fake_token").get_head_sha_from_event()
 
     levels = [r.levelno for r in caplog.records if r.name == "jacoco_report.utils.github"]
-    assert logging.WARNING in levels
+    assert logging.DEBUG in levels
+    assert logging.WARNING not in levels
     assert logging.ERROR not in levels
 
 
-def test_pull_request_head_sha_logs_a_failed_request_as_warning_not_error(mocker: MockerFixture, monkeypatch, caplog):
+def test_pull_request_head_sha_logs_a_failed_request_at_debug_level(mocker: MockerFixture, monkeypatch, caplog):
     monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
     mocker.patch.object(GitHub, "send_request", return_value=None)
 
@@ -1082,13 +1083,12 @@ def test_pull_request_head_sha_logs_a_failed_request_as_warning_not_error(mocker
         GitHub("fake_token").get_pull_request_head_sha(7)
 
     levels = [r.levelno for r in caplog.records if r.name == "jacoco_report.utils.github"]
-    assert logging.WARNING in levels
+    assert logging.DEBUG in levels
+    assert logging.WARNING not in levels
     assert logging.ERROR not in levels
 
 
-def test_pull_request_head_sha_logs_a_non_json_response_as_warning_not_error(
-    mocker: MockerFixture, monkeypatch, caplog
-):
+def test_pull_request_head_sha_logs_a_non_json_response_at_debug_level(mocker: MockerFixture, monkeypatch, caplog):
     monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
     response = mocker.Mock()
     response.json.side_effect = ValueError("not json")
@@ -1098,5 +1098,6 @@ def test_pull_request_head_sha_logs_a_non_json_response_as_warning_not_error(
         GitHub("fake_token").get_pull_request_head_sha(7)
 
     levels = [r.levelno for r in caplog.records if r.name == "jacoco_report.utils.github"]
-    assert logging.WARNING in levels
+    assert logging.DEBUG in levels
+    assert logging.WARNING not in levels
     assert logging.ERROR not in levels
