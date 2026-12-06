@@ -9,6 +9,7 @@ from jacoco_report.utils.gh_action import (
     break_legacy_command_prefix,
     get_action_input,
     get_step_summary_path,
+    print_action_notice,
     print_action_warning,
     set_action_failed,
     set_action_output,
@@ -276,3 +277,18 @@ def test_append_step_summary_returns_false_and_logs_the_error_when_the_write_fai
         assert append_step_summary(str(tmp_path), "body") is False
     assert "Could not write the job summary" in caplog.text
     assert caplog.records[0].exc_info is not None
+
+
+# print_action_notice
+
+
+def test_print_action_notice_prints_notice_command(capsys):
+    print_action_notice("'changed-lines' gate skipped")
+
+    assert capsys.readouterr().out == "::notice::'changed-lines' gate skipped\n"
+
+
+def test_print_action_notice_escapes_newline_so_message_cannot_inject_command(capsys):
+    print_action_notice("ok\n::add-mask::x")
+
+    assert capsys.readouterr().out == "::notice::ok%0A::add-mask::x\n"

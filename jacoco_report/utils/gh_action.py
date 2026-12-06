@@ -172,6 +172,16 @@ def set_action_failed(messages: list[str], fail: bool = True) -> None:
     sys.exit(1 if fail else 0)
 
 
+def print_action_notice(message: str) -> None:
+    """
+    Print a workflow notice annotation without changing the job result.
+
+    @param message: The notice message to display.
+    @return: None
+    """
+    print(f"::notice::{escape_workflow_command_data(message)}")
+
+
 def print_action_warning(message: str) -> None:
     """
     Print a workflow warning annotation without changing the job result.

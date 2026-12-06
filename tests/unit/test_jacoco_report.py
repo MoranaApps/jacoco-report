@@ -1,7 +1,7 @@
 import json
 import logging
 import os
-from typing import Any
+from typing import Any, Optional
 
 import pytest
 from pytest_mock import MockerFixture, MockType
@@ -11,8 +11,14 @@ from pytest_mock import MockerFixture, MockType
 from jacoco_report.action_inputs import ActionInputs
 from jacoco_report.evaluator.coverage_evaluator import CoverageEvaluator
 from jacoco_report.model.counter import Counter
+from jacoco_report.model.coverage import Coverage
+from jacoco_report.model.file_coverage import FileCoverage
+from jacoco_report.model.line_coverage import LineCoverage
+from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
 from jacoco_report.utils.enums import CommentLevelEnum, FailOnThresholdEnum, MetricTypeEnum
+from jacoco_report import jacoco_report as orchestrator_module
+from jacoco_report.jacoco_report import JaCoCoReport
 from tests.conftest import pr_files
 
 comment_no_data_no_baseline = """**JaCoCo Coverage Report**
@@ -4034,3 +4040,352 @@ def test_unverified_baseline_skips_no_decrease_on_the_evaluated_all_reports_filt
     assert jacoco_report.baseline_verified is False
     assert _drop_messages(jacoco_report.violations) == []
     assert jacoco_report.reached_threshold_no_decrease is True
+
+
+# changed-lines gate (fail-on-threshold changed-lines, changed-lines-threshold), driven through run()
+
+_CHANGED_FILE = "com/example/A.java"
+_CHANGED_LINES_VIOLATION_60 = "Global changed-lines coverage 60.0 is below the threshold 80.0."
+# Line tuples are (missed instructions, covered instructions, missed branches, covered branches).
+# Changed lines 5 (3 instructions covered) and 7 (2 missed): 3 of 5, 60 %.
+_LINES_60 = {5: (0, 3, 0, 0), 7: (2, 0, 0, 0)}
+_LINES_90 = {5: (0, 9, 0, 0), 7: (1, 0, 0, 0)}
+_BRANCH_LINES = {5: (0, 3, 0, 1), 7: (2, 0, 3, 0)}
+_COUNTERS = (
+    '<counter type="INSTRUCTION" missed="2" covered="10"/>'
+    '<counter type="BRANCH" missed="2" covered="10"/>'
+    '<counter type="LINE" missed="2" covered="10"/>'
+    '<counter type="COMPLEXITY" missed="2" covered="10"/>'
+    '<counter type="METHOD" missed="2" covered="10"/>'
+    '<counter type="CLASS" missed="2" covered="10"/>'
+)
+
+
+def _write_changed_lines_report(path, lines: dict[int, tuple[int, int, int, int]]) -> None:
+    """Writes one report with the class com/example/A.java, its <line> elements given as (mi, ci, mb, cb) per nr."""
+    line_elements = "".join(
+        f'<line nr="{nr}" mi="{mi}" ci="{ci}" mb="{mb}" cb="{cb}"/>' for nr, (mi, ci, mb, cb) in lines.items()
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<report name="R1">'
+        + _COUNTERS
+        + '<package name="com/example"><sourcefile name="A.java">'
+        + _COUNTERS
+        + line_elements
+        + "</sourcefile></package></report>\n",
+        encoding="utf-8",
+    )
+
+
+def _changed_lines_report(tmp_path, monkeypatch, lines: dict[int, tuple[int, int, int, int]] = _LINES_60) -> None:
+    monkeypatch.chdir(tmp_path)
+    _write_changed_lines_report(tmp_path / "report" / "jacoco.xml", lines)
+
+
+def _patch_changed_lines_run(
+    mocker: MockerFixture,
+    *,
+    fail_on_threshold: list[str],
+    threshold: float = 80.0,
+    metric: str = "instruction",
+    overall_threshold: float = 0.0,
+    pr_changes: dict[str, Optional[frozenset[int]]] | None = None,
+    skip_unchanged: bool = False,
+    evaluate_unchanged: bool = True,
+    event_name: str = "pull_request",
+) -> None:
+    """Patch the run() inputs: reports under report/, and by default a PR that changes lines 5 and 7 of A.java."""
+    _patch_jr_run_inputs(mocker)
+    changes: dict[str, Optional[frozenset[int]]] = (
+        {_CHANGED_FILE: frozenset({5, 7})} if pr_changes is None else pr_changes
+    )
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_event_name", return_value=event_name)
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_paths", return_value=["report/**/jacoco.xml"])
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_baseline_paths", return_value=[])
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=skip_unchanged)
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_evaluate_unchanged", return_value=evaluate_unchanged)
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_fail_on_threshold", return_value=fail_on_threshold)
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_metric", return_value=metric)
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_changed_lines_threshold", return_value=threshold)
+    mocker.patch(
+        "jacoco_report.action_inputs.ActionInputs.get_global_overall_threshold", return_value=overall_threshold
+    )
+    mocker.patch("jacoco_report.utils.github.GitHub.get_pr_files", return_value=pr_files(list(changes), changes))
+
+
+def test_changed_lines_gate_is_true_before_any_run(jacoco_report: JaCoCoReport) -> None:
+    assert jacoco_report.reached_threshold_changed_lines is True
+
+
+def test_changed_lines_gate_below_threshold_records_one_violation(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path
+) -> None:
+    _changed_lines_report(tmp_path, monkeypatch)
+    _patch_changed_lines_run(mocker, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES])
+
+    jacoco_report.run()
+
+    assert jacoco_report.reached_threshold_changed_lines is False
+    assert jacoco_report.violations == [_CHANGED_LINES_VIOLATION_60]
+
+
+@pytest.mark.parametrize(
+    ("metric", "lines", "value"),
+    [
+        pytest.param("line", _LINES_60, 50.0, id="line-1-of-2"),
+        pytest.param("branch", _BRANCH_LINES, 25.0, id="branch-1-of-4"),
+    ],
+)
+def test_changed_lines_gate_below_threshold_for_each_line_metric(
+    jacoco_report: JaCoCoReport,
+    mocker: MockerFixture,
+    monkeypatch,
+    tmp_path,
+    metric: str,
+    lines: dict[int, tuple[int, int, int, int]],
+    value: float,
+) -> None:
+    _changed_lines_report(tmp_path, monkeypatch, lines)
+    _patch_changed_lines_run(mocker, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES], metric=metric)
+
+    jacoco_report.run()
+
+    assert jacoco_report.reached_threshold_changed_lines is False
+    assert jacoco_report.violations == [f"Global changed-lines coverage {value} is below the threshold 80.0."]
+
+
+def test_changed_lines_gate_at_zero_percent_fails(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path
+) -> None:
+    _changed_lines_report(tmp_path, monkeypatch, {5: (2, 0, 0, 0), 7: (2, 0, 0, 0)})
+    _patch_changed_lines_run(mocker, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES])
+
+    jacoco_report.run()
+
+    assert jacoco_report.reached_threshold_changed_lines is False
+    assert jacoco_report.violations == ["Global changed-lines coverage 0.0 is below the threshold 80.0."]
+
+
+@pytest.mark.parametrize(
+    ("covered", "missed", "passes", "shown"),
+    [
+        # 79.996 % is shown and judged as 80.0 %: the counter rounds to two decimals
+        pytest.param(19999, 5001, True, 80.0, id="79.996-shown-as-80.0-passes"),
+        pytest.param(7999, 2001, False, 79.99, id="79.99-fails"),
+    ],
+)
+def test_changed_lines_gate_compares_the_two_decimal_value_shown(
+    jacoco_report: JaCoCoReport,
+    mocker: MockerFixture,
+    monkeypatch,
+    tmp_path,
+    covered: int,
+    missed: int,
+    passes: bool,
+    shown: float,
+) -> None:
+    _changed_lines_report(tmp_path, monkeypatch, {5: (missed, covered, 0, 0)})
+    _patch_changed_lines_run(
+        mocker, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES], pr_changes={_CHANGED_FILE: frozenset({5})}
+    )
+
+    jacoco_report.run()
+
+    assert jacoco_report.total_changed_lines_coverage == shown
+    assert jacoco_report.reached_threshold_changed_lines is passes
+    assert jacoco_report.violations == (
+        [] if passes else [f"Global changed-lines coverage {shown} is below the threshold 80.0."]
+    )
+
+
+@pytest.mark.parametrize("threshold", [60.0, 50.0], ids=["equal", "below-value"])
+def test_changed_lines_gate_at_or_below_value_passes(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path, threshold: float
+) -> None:
+    _changed_lines_report(tmp_path, monkeypatch)
+    _patch_changed_lines_run(mocker, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES], threshold=threshold)
+
+    jacoco_report.run()
+
+    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.violations == []
+
+
+def test_changed_lines_gate_threshold_zero_never_fails_and_adds_no_message(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path
+) -> None:
+    notice = mocker.patch.object(orchestrator_module, "print_action_notice")
+    _changed_lines_report(tmp_path, monkeypatch)
+    _patch_changed_lines_run(
+        mocker, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES], threshold=0.0, metric="complexity"
+    )
+
+    jacoco_report.run()
+
+    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.violations == []
+    notice.assert_not_called()
+
+
+def test_changed_lines_gate_with_no_measurable_changed_line_passes(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path
+) -> None:
+    _changed_lines_report(tmp_path, monkeypatch)
+    _patch_changed_lines_run(
+        mocker, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES], pr_changes={_CHANGED_FILE: frozenset({100})}
+    )
+
+    jacoco_report.run()
+
+    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.violations == []
+
+
+def test_changed_lines_gate_unsupported_metric_is_skipped_with_one_notice(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path
+) -> None:
+    notice = mocker.patch.object(orchestrator_module, "print_action_notice")
+    _changed_lines_report(tmp_path, monkeypatch)
+    _patch_changed_lines_run(mocker, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES], metric="complexity")
+
+    jacoco_report.run()
+
+    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.violations == []
+    notice.assert_called_once_with("'changed-lines' gate skipped: metric 'complexity' has no per-line coverage.")
+
+
+def test_changed_lines_gate_not_selected_still_records_violation(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path
+) -> None:
+    """Not selected: the violation is still recorded, because the comment shows it."""
+    _changed_lines_report(tmp_path, monkeypatch)
+    _patch_changed_lines_run(mocker, fail_on_threshold=[FailOnThresholdEnum.OVERALL])
+
+    jacoco_report.run()
+
+    assert jacoco_report.reached_threshold_changed_lines is False
+    assert jacoco_report.violations == [_CHANGED_LINES_VIOLATION_60]
+
+
+def test_changed_lines_gate_unsupported_metric_not_selected_prints_no_notice(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path
+) -> None:
+    notice = mocker.patch.object(orchestrator_module, "print_action_notice")
+    _changed_lines_report(tmp_path, monkeypatch)
+    _patch_changed_lines_run(mocker, fail_on_threshold=[FailOnThresholdEnum.OVERALL], metric="complexity")
+
+    jacoco_report.run()
+
+    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.violations == []
+    notice.assert_not_called()
+
+
+def test_changed_lines_gate_is_appended_after_the_other_violations(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path
+) -> None:
+    _changed_lines_report(tmp_path, monkeypatch)
+    _patch_changed_lines_run(
+        mocker,
+        fail_on_threshold=[FailOnThresholdEnum.OVERALL, FailOnThresholdEnum.CHANGED_LINES],
+        overall_threshold=100.0,
+    )
+
+    jacoco_report.run()
+
+    assert len(jacoco_report.violations) == 2
+    assert jacoco_report.violations[0].startswith("Global overall coverage ")
+    assert jacoco_report.violations[-1] == _CHANGED_LINES_VIOLATION_60
+
+
+def test_changed_lines_gate_recovers_on_a_later_run_call(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path
+) -> None:
+    _changed_lines_report(tmp_path, monkeypatch)
+    _patch_changed_lines_run(mocker, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES])
+    jacoco_report.run()
+    assert jacoco_report.reached_threshold_changed_lines is False
+
+    _write_changed_lines_report(tmp_path / "report" / "jacoco.xml", _LINES_90)
+    jacoco_report.run()
+
+    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.violations == []
+
+
+def test_changed_lines_gate_is_skipped_without_aggregate_rows(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path
+) -> None:
+    """Skip-unchanged filters every report and evaluate-unchanged is false: no global row, so no changed-lines check.
+    The same reports in a PR that changes them record the violation."""
+    _changed_lines_report(tmp_path, monkeypatch)
+    _patch_changed_lines_run(
+        mocker,
+        fail_on_threshold=[FailOnThresholdEnum.FAIL_UNCHANGED, FailOnThresholdEnum.CHANGED_LINES],
+        skip_unchanged=True,
+        evaluate_unchanged=False,
+        pr_changes={"other/Z.java": frozenset({1})},
+    )
+
+    jacoco_report.run()
+
+    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.violations == []
+
+    _patch_changed_lines_run(
+        mocker, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES], skip_unchanged=True, evaluate_unchanged=True
+    )
+
+    jacoco_report.run()
+
+    assert jacoco_report.reached_threshold_changed_lines is False
+    assert jacoco_report.violations == [_CHANGED_LINES_VIOLATION_60]
+
+
+def test_operational_failure_resets_changed_lines_gate(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path
+) -> None:
+    _changed_lines_report(tmp_path, monkeypatch)
+    _patch_changed_lines_run(mocker, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES], event_name="push")
+
+    jacoco_report.run()
+
+    assert jacoco_report.has_operational_failure is True
+    assert jacoco_report.reached_threshold_changed_lines is False
+
+
+def test_all_filtered_path_does_not_gate_changed_lines_of_unchanged_reports(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path
+) -> None:
+    """Every report is unchanged, so it carries no changed lines: evaluate-unchanged gives no violation for them."""
+    _changed_lines_report(tmp_path, monkeypatch)
+    _patch_changed_lines_run(
+        mocker,
+        fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES],
+        skip_unchanged=True,
+        evaluate_unchanged=True,
+        pr_changes={"other/Z.java": frozenset({1})},
+    )
+
+    jacoco_report.run()
+
+    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.violations == []
+
+
+@pytest.mark.parametrize("threshold", [60.0, 80.0])
+def test_comment_row_status_agrees_with_the_gate_flag(
+    jacoco_report: JaCoCoReport, mocker: MockerFixture, monkeypatch, tmp_path, threshold: float
+) -> None:
+    _changed_lines_report(tmp_path, monkeypatch)
+    _patch_changed_lines_run(mocker, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES], threshold=threshold)
+    add_comment = mocker.patch("jacoco_report.utils.github.GitHub.add_comment", return_value=True)
+
+    jacoco_report.run()
+
+    body = add_comment.call_args[0][1]
+    row = next(line for line in body.splitlines() if line.startswith("| **Changed Lines**"))
+    status = row.split("|")[-2].strip()
+    assert (status == "✅") is jacoco_report.reached_threshold_changed_lines

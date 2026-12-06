@@ -32,6 +32,7 @@ from jacoco_report.utils.constants import (
     UPDATE_COMMENT,
     PASS_SYMBOL,
     FAIL_SYMBOL,
+    CHANGED_LINES_THRESHOLD,
     FAIL_ON_THRESHOLD,
     MAX_DECREASE,
     DEBUG,
@@ -478,15 +479,19 @@ class ActionInputs:  # pylint: disable=too-many-public-methods
         """
         Get the threshold levels that should trigger a failure.
         Supports comma- or newline-separated values:
-        overall, changed-files-average, per-changed-file, fail-unchanged, no-decrease.
+        overall, changed-files-average, per-changed-file, fail-unchanged, no-decrease, changed-lines.
         """
-        value = get_action_input(FAIL_ON_THRESHOLD, "overall,changed-files-average,per-changed-file").strip().lower()
+        value = (
+            get_action_input(FAIL_ON_THRESHOLD, "overall,changed-files-average,per-changed-file,changed-lines")
+            .strip()
+            .lower()
+        )
 
         if value in {"true", "false"}:
             raise ValueError(
                 "Boolean values for 'fail-on-threshold' are no longer supported. "
                 "Use a comma- or newline-separated list of: "
-                "overall, changed-files-average, per-changed-file, fail-unchanged, no-decrease. "
+                "overall, changed-files-average, per-changed-file, fail-unchanged, no-decrease, changed-lines. "
                 "Use an empty string to disable threshold failure."
             )
 
@@ -516,6 +521,23 @@ class ActionInputs:  # pylint: disable=too-many-public-methods
             value = None
         if value is None or not 0.0 <= value <= 100.0:
             raise ValueError("'max-decrease' must be a float between 0 and 100 (inclusive).")
+        return value
+
+    @staticmethod
+    def get_changed_lines_threshold() -> float:
+        """
+        Get the minimum coverage of the PR's changed lines, from 0 to 100 inclusive. 0 means off.
+        An empty value means 0.0.
+        """
+        raw = get_action_input(CHANGED_LINES_THRESHOLD, "0").strip()
+        if not raw:
+            return 0.0
+        try:
+            value = float(raw)
+        except ValueError:
+            value = None
+        if value is None or not 0.0 <= value <= 100.0:
+            raise ValueError("'changed-lines-threshold' must be a float between 0 and 100 (inclusive).")
         return value
 
     @staticmethod
@@ -753,6 +775,7 @@ class ActionInputs:  # pylint: disable=too-many-public-methods
         errors.extend(ActionInputs._validate_symbols())
         fail_on_threshold = _read_or_record(ActionInputs.get_fail_on_threshold, errors) or []
         max_decrease = _read_or_record(ActionInputs.get_max_decrease, errors)
+        changed_lines_threshold = _read_or_record(ActionInputs.get_changed_lines_threshold, errors)
         errors.extend(ActionInputs._validate_baseline_verification())
         debug = _read_or_record(ActionInputs.get_debug, errors)
         errors.extend(ActionInputs.validate_ca_bundle())
@@ -764,6 +787,7 @@ class ActionInputs:  # pylint: disable=too-many-public-methods
             update_comment=update_comment,
             fail_on_threshold=fail_on_threshold,
             max_decrease=max_decrease,
+            changed_lines_threshold=changed_lines_threshold,
             debug=debug,
         )
 
@@ -784,6 +808,7 @@ class ActionInputs:  # pylint: disable=too-many-public-methods
         update_comment: Optional[bool],
         fail_on_threshold: list[str],
         max_decrease: Optional[float],
+        changed_lines_threshold: Optional[float],
         debug: Optional[bool],
     ) -> None:
         """Log all resolved configuration values. Do not add token to this method."""
@@ -813,6 +838,7 @@ class ActionInputs:  # pylint: disable=too-many-public-methods
             "Update comment: %s\n"
             "Fail on threshold: %s\n"
             "Max decrease: %s\n"
+            "Changed lines threshold: %s\n"
             "Debug logging enabled: %s\n"
             "Pass symbol: %s\n"
             "Fail symbol: %s",
@@ -836,6 +862,7 @@ class ActionInputs:  # pylint: disable=too-many-public-methods
             update_comment,
             fail_on_threshold if fail_on_threshold else [],
             max_decrease,
+            changed_lines_threshold,
             debug,
             ActionInputs.get_pass_symbol(),
             ActionInputs.get_fail_symbol(),

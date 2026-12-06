@@ -369,3 +369,39 @@ def test_changed_lines_output_per_metric(mocker: MockerFixture, metric: str, exp
     _, outputs, _, _ = _run_changed_lines(mocker, INPUT_METRIC=metric)
 
     assert outputs["coverage-changed-lines"] == expected
+
+
+def _run_changed_lines_gate(mocker: MockerFixture, threshold: str):
+    """Run the changed-lines scenario with fail-on-threshold changed-lines; return the comment and the result."""
+    captured = mock_github_offline(mocker, _CHANGED_LINES_FILES, _CHANGED_LINES_BY_FILE)
+
+    result = capture_run(
+        make_env_base(
+            INPUT_PATHS=_CHANGED_LINES_GLOB,
+            INPUT_COMMENT_LEVEL="full",
+            INPUT_SKIP_UNCHANGED="false",
+            INPUT_CHANGED_LINES_THRESHOLD=threshold,
+            INPUT_FAIL_ON_THRESHOLD="changed-lines",
+        )
+    )
+
+    assert len(captured) == 1, f"Expected exactly one comment posted, got {len(captured)}.\nstdout:\n{result.stdout}"
+    return captured[0], result
+
+
+def test_changed_lines_threshold_above_value_fails_the_run(mocker: MockerFixture) -> None:
+    """The gate end to end: 63.64 % is below 63.65 %, so the run exits 1 and the comment shows the row as failed."""
+    body, result = _run_changed_lines_gate(mocker, "63.65")
+
+    assert result.exit_code == 1, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    assert "::error::Global changed-lines coverage 63.64 is below the threshold 63.65." in result.stdout
+    assert "| **Changed Lines** | 63.64% | 63.65% | ❌ |" in body
+
+
+def test_changed_lines_threshold_at_value_passes_the_run(mocker: MockerFixture) -> None:
+    """The twin at 63.64 %: the value reaches the threshold, so the run exits 0 and the row passes."""
+    body, result = _run_changed_lines_gate(mocker, "63.64")
+
+    assert result.exit_code == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    assert "below the threshold" not in result.stdout
+    assert "| **Changed Lines** | 63.64% | 63.64% | ✅ |" in body

@@ -51,7 +51,7 @@ jobs:
 
           # Which threshold breaches fail the action.
           # Leave empty ('') to never fail on thresholds.
-          fail-on-threshold: 'overall,changed-files-average,per-changed-file'
+          fail-on-threshold: 'overall,changed-files-average,per-changed-file,changed-lines'
 
           # Comment verbosity: none | minimal | full | changed | failed | failed-or-changed
           comment-level: 'full'

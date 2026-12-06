@@ -1,4 +1,6 @@
-from jacoco_report.model.changed_lines_coverage import ChangedLinesCoverage
+import pytest
+
+from jacoco_report.model.changed_lines_coverage import ChangedLinesCoverage, changed_lines_passed
 from jacoco_report.model.counter import Counter
 
 
@@ -129,3 +131,24 @@ def test_to_dict_without_measurable_lines_reports_zero():
         "files_coverage_reached": {},
         "excluded_files": [],
     }
+
+
+@pytest.mark.parametrize(
+    "value, threshold, expected",
+    [
+        pytest.param(80.0, 80.0, True, id="equal-passes"),
+        pytest.param(80.1, 80.0, True, id="above-passes"),
+        pytest.param(79.9, 80.0, False, id="below-fails"),
+        pytest.param(0.0, 80.0, False, id="zero-coverage-fails"),
+    ],
+)
+def test_changed_lines_passed_compares_value_with_threshold(value, threshold, expected):
+    assert changed_lines_passed(value, threshold) is expected
+
+
+def test_changed_lines_passed_is_none_when_threshold_is_off():
+    assert changed_lines_passed(50.0, 0.0) is None
+
+
+def test_changed_lines_passed_is_none_when_nothing_is_measurable():
+    assert changed_lines_passed(None, 80.0) is None

@@ -1,3 +1,4 @@
+import pytest
 from pytest_mock import MockerFixture
 
 from jacoco_report.action_inputs import ActionInputs
@@ -9,7 +10,7 @@ from jacoco_report.model.file_coverage import FileCoverage
 from jacoco_report.model.line_coverage import LineCoverage
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.model.report_group import ReportGroup
-from jacoco_report.utils.enums import CommentLevelEnum, MetricTypeEnum
+from jacoco_report.utils.enums import CommentLevelEnum, MetricTypeEnum, ReportTargetEnum
 from jacoco_report.utils.github import GitHub
 
 _LINES_A = {
@@ -70,6 +71,16 @@ def _table_rows(table: str) -> list[list[str]]:
 
 def _row_starting(table: str, first_cell: str) -> list[str]:
     return next(row for row in _table_rows(table) if row[0] == first_cell)
+
+
+def _comment_body(mocker: MockerFixture, gen: PRCommentGenerator, comment_level: str = CommentLevelEnum.FULL) -> str:
+    """Generate the PR comment with the GitHub client mocked, and return the body it adds."""
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_comment_level", return_value=comment_level)
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_update_comment", return_value=False)
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_report_target", return_value=ReportTargetEnum.COMMENT)
+    add_comment = mocker.patch.object(gen.gh, "add_comment", return_value=True)
+    gen.generate()
+    return add_comment.call_args[0][1]
 
 
 def test_basic_table_has_a_changed_lines_row_at_minimal_level(mocker: MockerFixture):
@@ -206,3 +217,106 @@ def test_unsupported_metric_keeps_the_existing_table_headers(mocker: MockerFixtu
         "Status",
     ]
     assert "Changed" not in gen.get_basic_table_for_all("✅", "❌").replace("Changed Files", "")
+
+
+def _set_changed_lines_threshold(mocker: MockerFixture, threshold: float) -> None:
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_changed_lines_threshold", return_value=threshold)
+
+
+@pytest.mark.parametrize(
+    "threshold, status",
+    [pytest.param(80.0, "❌", id="below-value-fails"), pytest.param(60.0, "✅", id="equal-to-value-passes")],
+)
+def test_basic_row_shows_threshold_and_status_when_threshold_is_set(mocker: MockerFixture, threshold, status):
+    gen = _generator(mocker, [_report("R1", "Unknown", _one_report_files())], "instruction")
+    _set_changed_lines_threshold(mocker, threshold)
+
+    table = gen.get_basic_table("✅", "❌", "instruction", SummaryRow(1, True, 0), SummaryRow(1, True, 0))
+
+    assert _row_starting(table, "**Changed Lines**")[1:] == ["60.0%", f"{threshold}%", status]
+
+
+def test_basic_row_with_delta_shows_threshold_and_status_around_a_dash_delta(mocker: MockerFixture):
+    gen = _generator(mocker, [_report("R1", "Unknown", _one_report_files())], "instruction")
+    _set_changed_lines_threshold(mocker, 80.0)
+
+    table = gen.get_basic_table_with_baseline(
+        "✅", "❌", "instruction", SummaryRow(1, True, 0), SummaryRow(1, True, 0), 1, 1
+    )
+
+    assert _row_starting(table, "**Changed Lines**")[1:] == ["60.0%", "80.0%", "—", "❌"]
+
+
+def test_basic_row_shows_dashes_for_threshold_and_status_when_threshold_is_zero(mocker: MockerFixture):
+    gen = _generator(mocker, [_report("R1", "Unknown", _one_report_files())], "instruction")
+    _set_changed_lines_threshold(mocker, 0.0)
+
+    table = gen.get_basic_table("✅", "❌", "instruction", SummaryRow(1, True, 0), SummaryRow(1, True, 0))
+
+    assert _row_starting(table, "**Changed Lines**")[1:] == ["60.0%", "—", "—"]
+
+
+def test_basic_row_shows_dashes_when_nothing_is_measurable_even_with_a_threshold(mocker: MockerFixture):
+    files = {"B.java": _file("B.java", None, frozenset({5}))}
+    gen = _generator(mocker, [_report("R1", "Unknown", files)], "instruction")
+    _set_changed_lines_threshold(mocker, 80.0)
+
+    table = gen.get_basic_table("✅", "❌", "instruction", SummaryRow(1, True, 0), SummaryRow(1, True, 0))
+
+    assert _row_starting(table, "**Changed Lines**")[1:] == ["—", "—", "—"]
+
+
+def test_basic_row_at_zero_percent_shows_the_value_and_fails_the_threshold(mocker: MockerFixture):
+    lines = {5: LineCoverage(missed_instructions=2, covered_instructions=0, missed_branches=0, covered_branches=0)}
+    lines[7] = LineCoverage(missed_instructions=2, covered_instructions=0, missed_branches=0, covered_branches=0)
+    files = {"A.java": _file("A.java", lines, frozenset({5, 7}))}
+    gen = _generator(mocker, [_report("R1", "Unknown", files)], "instruction")
+    _set_changed_lines_threshold(mocker, 80.0)
+
+    table = gen.get_basic_table("✅", "❌", "instruction", SummaryRow(1, True, 0), SummaryRow(1, True, 0))
+
+    assert _row_starting(table, "**Changed Lines**")[1:] == ["0.0%", "80.0%", "❌"]
+
+
+def test_basic_row_is_hidden_for_unsupported_metric_even_with_a_threshold(mocker: MockerFixture):
+    gen = _generator(mocker, [_report("R1", "Unknown", _one_report_files())], MetricTypeEnum.COMPLEXITY)
+    _set_changed_lines_threshold(mocker, 80.0)
+
+    body = _comment_body(mocker, gen)
+
+    assert "Changed Lines" not in body
+
+
+@pytest.mark.parametrize("comment_level", [CommentLevelEnum.MINIMAL, CommentLevelEnum.FAILED])
+def test_basic_row_threshold_and_status_are_shown_at_each_comment_level(mocker: MockerFixture, comment_level):
+    gen = _generator(mocker, [_report("R1", "Unknown", _one_report_files())], "instruction")
+    _set_changed_lines_threshold(mocker, 80.0)
+
+    body = _comment_body(mocker, gen, comment_level)
+
+    assert _row_starting(body, "**Changed Lines**")[1:] == ["60.0%", "80.0%", "❌"]
+
+
+def test_global_row_and_status_ignore_a_group_that_passes(mocker: MockerFixture):
+    """Group g1 covers 9 of 10 changed instructions (90 %), the whole run 9 of 15 (60 %): the row shows 60 %."""
+    g1_lines = {
+        n: LineCoverage(missed_instructions=0, covered_instructions=1, missed_branches=0, covered_branches=0)
+        for n in range(1, 10)
+    }
+    g1_lines[10] = LineCoverage(missed_instructions=1, covered_instructions=0, missed_branches=0, covered_branches=0)
+    g2_lines = {
+        n: LineCoverage(missed_instructions=1, covered_instructions=0, missed_branches=0, covered_branches=0)
+        for n in range(1, 6)
+    }
+    reports = [
+        _report("R1", "g1", {"A.java": _file("A.java", g1_lines, frozenset(range(1, 11)))}),
+        _report("R2", "g2", {"B.java": _file("B.java", g2_lines, frozenset(range(1, 6)))}),
+    ]
+    groups = [ReportGroup(name="g1", paths=["**"]), ReportGroup(name="g2", paths=["**"])]
+    gen = _generator(mocker, reports, "instruction", groups=groups)
+    _set_changed_lines_threshold(mocker, 80.0)
+
+    table = gen.get_basic_table("✅", "❌", "instruction", SummaryRow(1, True, 0), SummaryRow(1, True, 0))
+
+    assert _row_starting(table, "**Changed Lines**")[1:] == ["60.0%", "80.0%", "❌"]
+    assert _row_starting(gen.get_groups_table("✅", "❌"), "`g1`")[2] == "90.0%"

@@ -876,6 +876,16 @@ def test_get_fail_on_threshold_accepts_no_decrease(mocker: MockerFixture):
     assert ActionInputs.get_fail_on_threshold() == [FailOnThresholdEnum.OVERALL, FailOnThresholdEnum.NO_DECREASE]
 
 
+def test_get_fail_on_threshold_accepts_changed_lines(mocker: MockerFixture):
+    mocker.patch("jacoco_report.action_inputs.get_action_input", return_value="changed-lines")
+    assert ActionInputs.get_fail_on_threshold() == [FailOnThresholdEnum.CHANGED_LINES]
+
+
+def test_get_fail_on_threshold_default_includes_changed_lines(mocker: MockerFixture):
+    mocker.patch("jacoco_report.action_inputs.get_action_input", side_effect=lambda _name, default: default)
+    assert FailOnThresholdEnum.CHANGED_LINES in ActionInputs.get_fail_on_threshold()
+
+
 @pytest.mark.parametrize(
     "raw, expected",
     [
@@ -910,6 +920,92 @@ def test_validate_inputs_logs_max_decrease(mocker: MockerFixture, caplog):
         caplog.set_level(logging.INFO, logger="jacoco_report.action_inputs")
         ActionInputs.validate_inputs()
         assert "Max decrease: 2.5" in caplog.text
+    finally:
+        stop_mocks(patchers)
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        pytest.param("0", 0.0, id="zero-means-off"),
+        pytest.param("80.5", 80.5, id="fraction"),
+        pytest.param(" 100 ", 100.0, id="upper-bound-surrounding-whitespace"),
+        pytest.param("", 0.0, id="empty-defaults-to-zero"),
+    ],
+)
+def test_get_changed_lines_threshold(raw, expected, mocker: MockerFixture):
+    mocker.patch("jacoco_report.action_inputs.get_action_input", return_value=raw)
+    assert ActionInputs.get_changed_lines_threshold() == expected
+
+
+def test_get_changed_lines_threshold_default_is_zero(mocker: MockerFixture):
+    mocker.patch("jacoco_report.action_inputs.get_action_input", side_effect=lambda _name, default: default)
+    assert ActionInputs.get_changed_lines_threshold() == 0.0
+
+
+@pytest.mark.parametrize("raw", ["-1", "100.1", "101", "abc", "nan", "inf"])
+def test_get_changed_lines_threshold_rejects_values_outside_zero_to_hundred(raw, mocker: MockerFixture):
+    mocker.patch("jacoco_report.action_inputs.get_action_input", return_value=raw)
+
+    with pytest.raises(ValueError) as exc_info:
+        ActionInputs.get_changed_lines_threshold()
+
+    assert str(exc_info.value) == "'changed-lines-threshold' must be a float between 0 and 100 (inclusive)."
+
+
+def test_validate_inputs_records_changed_lines_threshold_error(mocker: MockerFixture):
+    message = "'changed-lines-threshold' must be a float between 0 and 100 (inclusive)."
+    patchers = apply_mocks(success_case, mocker)
+    try:
+        mocker.patch(
+            "jacoco_report.action_inputs.ActionInputs.get_changed_lines_threshold",
+            side_effect=ValueError(message),
+        )
+        mock_error = mocker.patch("jacoco_report.action_inputs.logger.error")
+        mock_exit = mocker.patch("sys.exit")
+
+        ActionInputs.validate_inputs()
+
+        mock_error.assert_any_call("%s", message)
+        mock_exit.assert_called_once_with(1)
+    finally:
+        stop_mocks(patchers)
+
+
+def test_validate_inputs_orders_changed_lines_threshold_error_after_max_decrease(mocker: MockerFixture):
+    max_decrease_message = "'max-decrease' must be a float between 0 and 100 (inclusive)."
+    changed_lines_message = "'changed-lines-threshold' must be a float between 0 and 100 (inclusive)."
+    patchers = apply_mocks(success_case, mocker)
+    try:
+        mocker.patch(
+            "jacoco_report.action_inputs.ActionInputs.get_max_decrease",
+            side_effect=ValueError(max_decrease_message),
+        )
+        mocker.patch(
+            "jacoco_report.action_inputs.ActionInputs.get_changed_lines_threshold",
+            side_effect=ValueError(changed_lines_message),
+        )
+        mock_error = mocker.patch("jacoco_report.action_inputs.logger.error")
+        mock_exit = mocker.patch("sys.exit")
+
+        ActionInputs.validate_inputs()
+
+        assert [call.args for call in mock_error.call_args_list] == [
+            ("%s", max_decrease_message),
+            ("%s", changed_lines_message),
+        ]
+        mock_exit.assert_called_once_with(1)
+    finally:
+        stop_mocks(patchers)
+
+
+def test_validate_inputs_logs_changed_lines_threshold(mocker: MockerFixture, caplog):
+    patchers = apply_mocks(success_case, mocker)
+    try:
+        mocker.patch("jacoco_report.action_inputs.ActionInputs.get_changed_lines_threshold", return_value=80.5)
+        caplog.set_level(logging.INFO, logger="jacoco_report.action_inputs")
+        ActionInputs.validate_inputs()
+        assert "Changed lines threshold: 80.5" in caplog.text
     finally:
         stop_mocks(patchers)
 
@@ -1264,7 +1360,12 @@ failure_cases_defaults = [
     ("get_fail_symbol", "❌"),
     (
         "get_fail_on_threshold",
-        [FailOnThresholdEnum.OVERALL, FailOnThresholdEnum.CHANGED_FILES_AVERAGE, FailOnThresholdEnum.PER_CHANGED_FILE],
+        [
+            FailOnThresholdEnum.OVERALL,
+            FailOnThresholdEnum.CHANGED_FILES_AVERAGE,
+            FailOnThresholdEnum.PER_CHANGED_FILE,
+            FailOnThresholdEnum.CHANGED_LINES,
+        ],
     ),
     ("get_max_decrease", 0.0),
     ("get_debug", False),

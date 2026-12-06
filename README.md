@@ -43,7 +43,8 @@ which files changed, what their coverage is, and whether thresholds are met, wit
 
 Key capabilities:
 
-- **Global thresholds** — enforce overall and average-changed minimums in one input.
+- **Global thresholds** — enforce overall and average-changed minimums in one input, and a minimum for the changed
+  lines in `changed-lines-threshold`.
 - **Report groups** — organise multi-module projects into named groups with per-group thresholds.
 - **Baseline comparison** — show Δ coverage against a stored baseline (e.g. the `master` branch reports), and
   optionally fail a PR that lowers coverage (`fail-on-threshold: no-decrease`).
@@ -143,12 +144,22 @@ for the changed lines.
 
 - Changed lines are computed for the `metric` values `instruction`, `branch` and `line`. With `complexity`, `method`
   or `class`, the column is hidden and the output is empty.
-- Changed lines have no threshold and do not affect the exit code yet.
+- With `changed-lines-threshold` above `0`, the **Changed Lines** row shows the threshold and whether the run meets it.
+  The step fails on it only when `fail-on-threshold` has `changed-lines`, which the default list includes. See
+  [thresholds](docs/inputs/thresholds.md#changed-lines-threshold).
 - A changed file is left out of the changed-lines coverage, listed under a warning in the comment and logged as a
   warning, when GitHub gives no patch for it (for example, a very large diff) or the JaCoCo report has no line data
   for it.
 - When no changed line is measurable, the cell shows `—` and the output is empty.
 - With `baseline-paths`, changed lines have no Δ column; see [baseline-paths](docs/inputs/baseline-paths.md).
+
+To fail a PR whose new lines are not tested enough, set a minimum for them:
+
+```yaml
+- uses: MoranaApps/jacoco-report@v3
+  with:
+    changed-lines-threshold: '80'
+```
 
 ### Action Inputs
 
@@ -176,8 +187,9 @@ Input values are passed to the action exactly as written: `$VAR`, `$(…)` and b
 | `update-comment`    | If `true`, updates an existing comment instead of creating a new one.                                                                                                                                                          | No       | `true`                                           |
 | `pass-symbol`       | Symbol for passing checks in PR comments (e.g., ✅, **Passed**).                                                                                                                                                               | No       | `✅`                                              |
 | `fail-symbol`       | Symbol for failing checks in PR comments (e.g., ❌, **Failed**).                                                                                                                                                               | No       | `❌`                                              |
-| `fail-on-threshold` | List value (comma- or newline-separated) of thresholds that must pass: `overall`, `changed-files-average`, `per-changed-file`, `fail-unchanged`, `no-decrease`. Leave empty to disable.                                        | No       | `overall,changed-files-average,per-changed-file` |
+| `fail-on-threshold` | List value (comma- or newline-separated) of thresholds that must pass: `overall`, `changed-files-average`, `per-changed-file`, `fail-unchanged`, `no-decrease`, `changed-lines`. Leave empty to disable.                                        | No       | `overall,changed-files-average,per-changed-file,changed-lines` |
 | `max-decrease`      | Largest allowed overall coverage drop against `baseline-paths` when `fail-on-threshold` has `no-decrease`, in percentage points (0 to 100). See [docs/inputs/thresholds.md](docs/inputs/thresholds.md).                        | No       | `0.0`                                            |
+| `changed-lines-threshold` | Minimum coverage, in percent, of the lines the PR adds or modifies, for the whole run. A float from 0 to 100 (inclusive); `0` turns it off. The step fails on it only when `fail-on-threshold` has `changed-lines`. See [docs/inputs/thresholds.md](docs/inputs/thresholds.md#changed-lines-threshold). | No       | `0`                                              |
 | `debug`             | Enables detailed logging. Automatically activated when `RUNNER_DEBUG=1` (GitHub runner debug mode).                                                                                                                             | No       | `false`                                          |
 | `ca-bundle`         | Path (absolute, or relative to the workspace) to a PEM CA bundle trusted for the action's pip install and all GitHub API calls. Use behind a TLS-intercepting proxy. See [docs/inputs/ca-bundle.md](docs/inputs/ca-bundle.md). | No       | `''`                                             |
 
@@ -337,8 +349,9 @@ Right after that error, a `Hint:` line names the likely cause:
 
 - Check whether `fail-on-threshold` lists dimensions that differ from the thresholds you set in
   `global-thresholds` and `report-thresholds-default`.
-  By default, `overall`, `changed-files-average`, and `per-changed-file` checks are enabled;
-  the per-changed-file check uses report/group thresholds.
+  By default, `overall`, `changed-files-average`, `per-changed-file` and `changed-lines` checks are enabled;
+  the per-changed-file check uses report/group thresholds, and the changed-lines check fails only when
+  `changed-lines-threshold` is above `0`.
 - When `report-groups` is used, group thresholds are evaluated separately from `global-thresholds`.
 - With `no-decrease` in `fail-on-threshold`, a coverage drop fails the step. The comment shows the drop only in the
   Δ column, and the log names the row that dropped. With `comment-level: failed` or `failed-or-changed`, a row
@@ -358,7 +371,7 @@ Right after that error, a `Hint:` line names the likely cause:
 - Example:
 
   ```yaml
-  fail-on-threshold: 'overall,changed-files-average,per-changed-file'
+  fail-on-threshold: 'overall,changed-files-average,per-changed-file,changed-lines'
   ```
 
 ### Migrating from v2

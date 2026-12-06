@@ -113,6 +113,9 @@ and pass/fail are written back via `GITHUB_OUTPUT` and the process exit code.
   group override, adds a per-changed-file check). They never fall back into each other.
 - Baseline gate `no-decrease` (opt-in `fail-on-threshold` value, tolerance `max-decrease` in percentage points): a third
   check, against `baseline-paths` instead of a fixed minimum; overall coverage of the global row, groups and reports.
+- Changed-lines gate (opt-in `fail-on-threshold` value `changed-lines`; threshold `changed-lines-threshold`, float in
+  `[0, 100]`, `0` = off): global only, on the run's value. `changed_lines_passed(value, threshold)`
+  (`model/changed_lines_coverage.py`) is `None` when threshold ≤ 0 or value is `None`, else `value >= threshold`.
 
 ## Contracts
 
@@ -160,7 +163,7 @@ service is needed.
   `validate_inputs()`, pinned for every input by `test_validate_inputs_logs_errors_in_validation_order`; a new check
   goes in at the position where its error should appear. Inputs whose parsed value is logged go through
   `_read_or_record`, which records the getter's `ValueError` message and returns `None`. Threshold range errors come
-  from `_threshold_range_errors`.
+  from `_threshold_range_errors`. `changed-lines-threshold` is read right after `max-decrease` in `validate_inputs()`.
 - Pylint suppressions come in two forms only, each with a comment giving the reason: a global entry in `.pylintrc`'s
   `[MESSAGES CONTROL]` for a rule disabled by design project-wide, or a class-level `# pylint: disable=<message>` for a
   single by-design exception: `ActionInputs` → `too-many-public-methods` (one getter/validator per input);
@@ -297,11 +300,17 @@ service is needed.
 - A new `fail-on-threshold` value needs a `FailOnThresholdEnum` member, a `reached_threshold_*` flag on `JaCoCoReport`
   set in `_apply_results` and reset to False in `_mark_operational_failure`, and an entry in `main.py`'s
   `threshold_checks`.
+- A gate's violation is recorded whenever its threshold is on; `fail-on-threshold` only decides whether `main.py`
+  fails the step. The changed-lines gate (`_apply_changed_lines_gate`, end of `_apply_results`) also prints one
+  `::notice::` when its metric has no per-line coverage and `changed-lines` is selected. It is a global row, so it
+  is skipped (flag left `True`) when `_apply_results` gets `include_aggregate_rows=False`. The gate and the row both
+  compare the two-decimal value the comment shows (`Counter.coverage()` rounds to 2 places), so 79.996 % shows as
+  80.0% and passes a threshold of 80.
 - `run()` sits at the `too-many-locals` limit (`max-locals=20`, enabled; `self` counts): a new local there trips it,
   so new logic goes in a helper.
 - `CoverageEvaluator` sits at the `too-many-instance-attributes` limit (`max-attributes=15`): a new attribute trips
   it. `JaCoCoReport` and `EvaluatedReportCoverage` carry a class-level `# pylint: disable=too-many-instance-attributes`
-  with a reason comment: each is one record read together. Grouping the five `reached_threshold_*` flags was the
+  with a reason comment: each is one record read together. Grouping the six `reached_threshold_*` flags was the
   alternative (a larger refactor touching `main.py` and many tests). `JaCoCoReport`'s changed-lines value is one
   attribute, `total_changed_lines_coverage: Optional[float]`. `JaCoCoReport`'s Δ is one attribute,
   `total_coverage_delta: Optional[CoverageDelta]`;
@@ -357,8 +366,9 @@ service is needed.
   need no `CONTEXT.md` change. Owner merges bypass the ruleset (`bypass: always`), so the check gates Renovate
   auto-merge and contributors without bypass, not the owner. `support/2.1.x` is under the same ruleset and has
   no such job: after the swap, a PR to it without bypass waits forever, so add the job there before such a PR.
-- Changed-lines coverage is informational only: no threshold, no `fail-on-threshold` value, no gate. Changed-files
-  coverage keeps every threshold, output and JSON key unchanged.
+- Changed-lines coverage has one global opt-in gate, `changed-lines-threshold` (scope decided with the user: no group
+  or report value). `changed-lines` is in the default `fail-on-threshold` list; with the threshold at `0` it changes
+  nothing. Changed-files coverage keeps every threshold, output and JSON key unchanged.
 
 ## Invariants and gotchas
 
@@ -408,7 +418,9 @@ service is needed.
     measurable; `_apply_results` stores it in `JaCoCoReport.total_changed_lines_coverage`.
   - Warning: `JaCoCoReport._warn_changed_lines_excluded` (in `_apply_results`), once per run, for the supported metrics
     only: sorted unique excluded keys, first five, then `and N more`.
-  - Thresholds, `fail-on-threshold` and the gate do not read changed lines (no value for them yet).
+  - The gate and the row's Threshold/Status cells both call `changed_lines_passed(total, threshold)` on the same
+    `total_coverage_changed_lines()` value, so they cannot disagree. Per-report and per-group thresholds never read
+    changed lines.
 - Pylint's gate is zero messages: `.pylintrc` `fail-under=10`; CI runs pylint and uses its exit code, not a score.
 - `make lint`, `make format`, `make build` and the black step of `make check` take `$(git ls-files '*.py')`: a new
   untracked `.py` file is not linted, formatted or compiled until it is `git add`ed. pytest and `mypy .` still see it.
@@ -556,7 +568,8 @@ service is needed.
   - Shown only when `metric` is in `CHANGED_LINES_METRICS` (`utils/constants.py`: `instruction`, `branch`, `line`).
     Otherwise no column, no row, no note.
   - Global table: a `**Changed Lines**` row at every level, `minimal` included (`_changed_lines_basic_row`); its
-    Threshold, Status and Δ cells are `—`. Groups and reports tables: a `Changed lines` column after `Coverage (O/Ch)`
+    Δ cell is `—`; its Threshold and Status cells are `—` unless `changed_lines_passed` returns a bool, then
+    `{threshold}%` and `p`/`f`. Groups and reports tables: a `Changed lines` column after `Coverage (O/Ch)`
     (`_coverage_table`). Changed-files table: a `Changed lines` column after `Coverage`, per file.
   - `—` = not measurable: the report/group has no weight, or the file is excluded or has no weight. `_NOT_MEASURED`.
   - Excluded note: `excluded_files_note(paths)` and `split_excluded(note)` in `report_body.py`, a cuttable

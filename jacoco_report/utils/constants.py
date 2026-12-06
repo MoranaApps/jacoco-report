@@ -34,6 +34,7 @@ PASS_SYMBOL = "pass-symbol"
 FAIL_SYMBOL = "fail-symbol"
 FAIL_ON_THRESHOLD = "fail-on-threshold"
 MAX_DECREASE = "max-decrease"
+CHANGED_LINES_THRESHOLD = "changed-lines-threshold"
 DEBUG = "debug"
 
 BASELINE_PATHS = "baseline-paths"
