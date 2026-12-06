@@ -5,6 +5,7 @@ from jacoco_report.evaluator.coverage_evaluator import CoverageEvaluator
 from jacoco_report.model.counter import Counter
 from jacoco_report.model.coverage import Coverage
 from jacoco_report.model.file_coverage import FileCoverage
+from jacoco_report.model.changed_lines_coverage import UncoveredLines
 from jacoco_report.model.line_coverage import LineCoverage
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.model.report_group import ReportGroup
@@ -25,7 +26,7 @@ def _counters() -> dict[str, Counter]:
     }
 
 
-def _file(name: str, lines=None, changed_lines=None) -> FileCoverage:
+def _file(name: str, lines=None, changed_lines=None, pr_path=None) -> FileCoverage:
     counters = _counters()
     return FileCoverage(
         file_name=name,
@@ -38,6 +39,7 @@ def _file(name: str, lines=None, changed_lines=None) -> FileCoverage:
         clazz=counters["clazz"],
         lines=lines,
         changed_lines=changed_lines,
+        pr_path=pr_path,
     )
 
 
@@ -197,3 +199,54 @@ def test_report_to_dict_carries_changed_lines(mocker: MockerFixture):
         "files_coverage_reached": {"com/example/A.java": 60.0},
         "excluded_files": ["com/example/B.java", "com/example/C.java"],
     }
+
+
+def _report_with_pr_path(pr_path) -> ReportFileCoverage:
+    # Lines 5 and 7 changed; line 7 is missed, line 5 covered.
+    return _report("R3", "g1", {"com/example/A.java": _file("A.java", _LINES_A, frozenset({5, 7}), pr_path)})
+
+
+def test_uncovered_ranges_keep_the_pr_file_name_of_the_changed_file(mocker: MockerFixture):
+    _set_metric(mocker, "instruction")
+
+    evaluator = _evaluate([_report_with_pr_path("src/main/A.java")])
+
+    changed_lines = evaluator.evaluated_reports_coverage["path/R3"].changed_lines
+    assert changed_lines.uncovered == {"com/example/A.java": UncoveredLines(path="src/main/A.java", ranges=((7, 7),))}
+
+
+def test_uncovered_ranges_need_a_pr_path(mocker: MockerFixture):
+    _set_metric(mocker, "instruction")
+
+    evaluator = _evaluate([_report_with_pr_path(None)])
+
+    assert evaluator.evaluated_reports_coverage["path/R3"].changed_lines.uncovered == {}
+
+
+@pytest.mark.parametrize("metric", ["branch", "line"])
+def test_uncovered_ranges_follow_the_selected_metric(mocker: MockerFixture, metric):
+    _set_metric(mocker, metric)
+
+    evaluator = _evaluate([_report_with_pr_path("src/main/A.java")])
+
+    uncovered = evaluator.evaluated_reports_coverage["path/R3"].changed_lines.uncovered
+    assert uncovered == {"com/example/A.java": UncoveredLines(path="src/main/A.java", ranges=((7, 7),))}
+
+
+def test_metric_without_line_mapping_records_no_uncovered_ranges(mocker: MockerFixture):
+    _set_metric(mocker, "complexity")
+
+    evaluator = _evaluate([_report_with_pr_path("src/main/A.java")])
+
+    assert evaluator.evaluated_reports_coverage["path/R3"].changed_lines.uncovered == {}
+
+
+def test_group_keeps_the_uncovered_ranges_of_its_reports(mocker: MockerFixture):
+    _set_metric(mocker, "instruction")
+
+    evaluator = _evaluate(
+        [_report_with_pr_path("src/main/A.java"), _report_two()], [ReportGroup(name="g1", paths=["**"])]
+    )
+
+    uncovered = evaluator.evaluated_groups_coverage["g1"].changed_lines.uncovered
+    assert uncovered == {"com/example/A.java": UncoveredLines(path="src/main/A.java", ranges=((7, 7),))}

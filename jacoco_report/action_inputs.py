@@ -338,6 +338,35 @@ class ActionInputs:  # pylint: disable=too-many-public-methods
         return None
 
     @staticmethod
+    def get_head_sha(gh: GitHub, pr_number: int) -> Optional[str]:
+        """
+        Gets the head commit SHA of the pull request, the commit the changed-lines links point at.
+
+        With the pr-number input set, the SHA comes from the API for that PR (the event payload may describe
+        another PR). Otherwise it comes from the event payload. GITHUB_SHA is never used.
+
+        Parameters:
+            gh (GitHub): The GitHub client.
+            pr_number (int): The PR number resolved for the run.
+
+        Returns:
+            Optional[str]: The SHA when it is a full commit SHA; None otherwise, with one warning. The run's result
+            does not depend on it: the links are then left out.
+        """
+        if get_action_input(PR_NUMBER):
+            sha = gh.get_pull_request_head_sha(pr_number)
+            reason = "pr-number input is set, but the API gave no valid head.sha"
+        else:
+            sha = gh.get_head_sha_from_event()
+            reason = "the event payload has no valid pull_request.head.sha"
+        if not isinstance(sha, str) or not _COMMIT_SHA_PATTERN.fullmatch(sha):
+            logger.warning(
+                "Head commit of PR #%s is unknown (%s); uncovered lines are listed without links.", pr_number, reason
+            )
+            return None
+        return sha
+
+    @staticmethod
     def get_metric() -> str:
         """
         Get the metric from the action inputs.

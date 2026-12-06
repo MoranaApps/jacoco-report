@@ -405,3 +405,33 @@ def test_changed_lines_threshold_at_value_passes_the_run(mocker: MockerFixture) 
     assert result.exit_code == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     assert "below the threshold" not in result.stdout
     assert "| **Changed Lines** | 63.64% | 63.64% | ✅ |" in body
+
+
+def test_snapshot_changed_lines_summary(mocker: MockerFixture, tmp_path: Path) -> None:
+    """The job summary lists the same uncovered ranges, linked to the head commit, as the comment."""
+    mock_github_offline(mocker, _CHANGED_LINES_FILES, _CHANGED_LINES_BY_FILE)
+    summary = tmp_path / "step_summary.md"
+
+    result = capture_run(
+        make_env_base(
+            INPUT_PATHS=_CHANGED_LINES_GLOB,
+            INPUT_COMMENT_LEVEL="full",
+            INPUT_SKIP_UNCHANGED="false",
+            INPUT_REPORT_TARGET="summary",
+            GITHUB_STEP_SUMMARY=str(summary),
+        )
+    )
+
+    assert result.exit_code == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    _assert_or_write_snapshot("changed_lines_summary", summary.read_text(encoding="utf-8"))
+
+
+def test_snapshot_changed_lines_cut_comment(mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Over the comment limit the last changed-file row is cut whole; the row with its uncovered ranges stays."""
+    monkeypatch.setattr("jacoco_report.generator.report_body.MAX_COMMENT_LENGTH", 1_600)
+
+    body, _, _, _ = _run_changed_lines(mocker)
+
+    _assert_or_write_snapshot("changed_lines_cut", body)
+    assert "[L11](" in body and "[L13](" in body
+    assert "[Excluded.java]" not in body

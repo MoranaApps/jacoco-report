@@ -29,6 +29,8 @@ See [report-target.md](report-target.md).
 
 - `pr-number` — if auto-detection fails (e.g. wrong event type), the action logs an error and fails.
   Set this explicitly to avoid ambiguity. The changed-file list and the comment both come from the PR this sets.
+  It also decides where the head commit comes from (for the uncovered-line links): with it set, one
+  `GET /repos/{repo}/pulls/{n}` API call, made only when a range is shown; otherwise the event payload.
 - `title` — changing the title mid-project creates a new comment; the old one is orphaned unless
   manually deleted.
 - `update-comment: true` — if the action can't read the PR's comments, it logs an error, emits a warning

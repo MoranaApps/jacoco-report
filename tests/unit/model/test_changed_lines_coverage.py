@@ -1,6 +1,10 @@
 import pytest
 
-from jacoco_report.model.changed_lines_coverage import ChangedLinesCoverage, changed_lines_passed
+from jacoco_report.model.changed_lines_coverage import (
+    ChangedLinesCoverage,
+    UncoveredLines,
+    changed_lines_passed,
+)
 from jacoco_report.model.counter import Counter
 
 
@@ -152,3 +156,75 @@ def test_changed_lines_passed_is_none_when_threshold_is_off():
 
 def test_changed_lines_passed_is_none_when_nothing_is_measurable():
     assert changed_lines_passed(None, 80.0) is None
+
+
+# uncovered: the ranges of uncovered changed lines per file key, kept out of to_dict
+
+
+def test_add_uncovered_records_path_and_ranges_per_key():
+    changed_lines = ChangedLinesCoverage()
+
+    changed_lines.add_uncovered("a.java", "src/A.java", ((3, 4), (9, 9)))
+
+    assert changed_lines.uncovered == {"a.java": UncoveredLines(path="src/A.java", ranges=((3, 4), (9, 9)))}
+
+
+def test_default_instances_do_not_share_uncovered_state():
+    first = ChangedLinesCoverage()
+    second = ChangedLinesCoverage()
+
+    first.add_uncovered("a.java", "src/A.java", ((1, 1),))
+
+    assert second.uncovered == {}
+
+
+def test_merge_keeps_uncovered_entries_of_both_sides():
+    first = ChangedLinesCoverage()
+    first.add_uncovered("a.java", "src/A.java", ((1, 1),))
+    second = ChangedLinesCoverage()
+    second.add_uncovered("b.java", "src/B.java", ((2, 3),))
+
+    first.merge(second)
+
+    assert first.uncovered == {
+        "a.java": UncoveredLines(path="src/A.java", ranges=((1, 1),)),
+        "b.java": UncoveredLines(path="src/B.java", ranges=((2, 3),)),
+    }
+    assert second.uncovered == {"b.java": UncoveredLines(path="src/B.java", ranges=((2, 3),))}
+
+
+def test_merge_drops_stale_uncovered_ranges_when_the_other_side_has_the_file_fully_covered():
+    first = ChangedLinesCoverage()
+    first.add_file("a.java", Counter(missed=1, covered=0))
+    first.add_uncovered("a.java", "src/A.java", ((11, 11),))
+    second = ChangedLinesCoverage()
+    second.add_file("a.java", Counter(missed=0, covered=1))
+
+    first.merge(second)
+
+    assert first.files == {"a.java": 100.0}
+    assert "a.java" not in first.uncovered
+
+
+def test_clone_copies_uncovered_entries_independently():
+    original = ChangedLinesCoverage()
+    original.add_uncovered("a.java", "src/A.java", ((1, 1),))
+
+    copy = original.clone()
+    copy.add_uncovered("b.java", "src/B.java", ((2, 2),))
+
+    assert set(copy.uncovered) == {"a.java", "b.java"}
+    assert set(original.uncovered) == {"a.java"}
+
+
+def test_to_dict_does_not_carry_uncovered_lines():
+    changed_lines = ChangedLinesCoverage()
+    changed_lines.add_file("a.java", Counter(missed=1, covered=11))
+    changed_lines.add_uncovered("a.java", "src/A.java", ((5, 5),))
+
+    assert changed_lines.to_dict() == {
+        "coverage_reached": 91.67,
+        "coverage": {"missed": 1, "covered": 11},
+        "files_coverage_reached": {"a.java": 91.67},
+        "excluded_files": [],
+    }

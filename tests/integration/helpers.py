@@ -148,6 +148,10 @@ def make_env_base(**overrides: str) -> dict[str, str]:
     return env
 
 
+# The head commit the offline runs link to. Any full commit SHA works; it only has to be a valid one.
+_OFFLINE_HEAD_SHA = "0123456789abcdef0123456789abcdef01234567"
+
+
 def mock_github_offline(
     mocker: MockerFixture,
     changed_files: list[str],
@@ -179,6 +183,10 @@ def mock_github_offline(
     mocker.patch(
         "jacoco_report.utils.github.GitHub.get_comments",
         return_value=[],
+    )
+    mocker.patch(
+        "jacoco_report.utils.github.GitHub.get_pull_request_head_sha",
+        return_value=_OFFLINE_HEAD_SHA,
     )
     captured: list[str] = []
 

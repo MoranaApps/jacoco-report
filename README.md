@@ -143,7 +143,7 @@ For example, a PR that changes 10 lines of a 1,000-line file can show `91.67%` f
 for the changed lines.
 
 - Changed lines are computed for the `metric` values `instruction`, `branch` and `line`. With `complexity`, `method`
-  or `class`, the column is hidden and the output is empty.
+  or `class`, the columns are hidden and the output is empty.
 - With `changed-lines-threshold` above `0`, the **Changed Lines** row shows the threshold and whether the run meets it.
   The step fails on it only when `fail-on-threshold` has `changed-lines`, which the default list includes. See
   [thresholds](docs/inputs/thresholds.md#changed-lines-threshold).
@@ -151,6 +151,11 @@ for the changed lines.
   warning, when GitHub gives no patch for it (for example, a very large diff) or the JaCoCo report has no line data
   for it.
 - When no changed line is measurable, the cell shows `—` and the output is empty.
+- **Uncovered lines** (changed-files table, right after `Changed lines`): the changed lines of a file that lower its
+  changed-lines coverage, as ranges such as `L10–L14, L31`. Each range links to those lines in the file at the PR's
+  head commit. If that commit is unknown, the ranges are plain text and the job log has a warning. Up to 10 ranges per
+  file are listed, then `+N more`. An empty cell means every changed line is covered; `—` means the file is not
+  measurable.
 - With `baseline-paths`, changed lines have no Δ column; see [baseline-paths](docs/inputs/baseline-paths.md).
 
 To fail a PR whose new lines are not tested enough, set a minimum for them:

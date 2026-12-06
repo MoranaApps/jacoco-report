@@ -184,11 +184,11 @@ def test_global_table_diff_wrong_with_partial_baseline(jacoco_report: JaCoCoRepo
     )
 
     # FileA: report in bs AND file in bs → 80.0 − 50.0 = +30.0%
-    assert "| 80.0% | — | 0.0% | +30.0% | ✅ |" in generated_comment
+    assert "| 80.0% | — | — | 0.0% | +30.0% | ✅ |" in generated_comment
     # FileB/C/D: report not in bs → 0.0%
-    assert "| 90.0% | — | 0.0% | 0.0% | ✅ |" in generated_comment
-    assert "| 70.0% | — | 0.0% | 0.0% | ✅ |" in generated_comment
-    assert "| 85.0% | — | 0.0% | 0.0% | ✅ |" in generated_comment
+    assert "| 90.0% | — | — | 0.0% | 0.0% | ✅ |" in generated_comment
+    assert "| 70.0% | — | — | 0.0% | 0.0% | ✅ |" in generated_comment
+    assert "| 85.0% | — | — | 0.0% | 0.0% | ✅ |" in generated_comment
 
 
 # ---------------------------------------------------------------------------
@@ -685,7 +685,7 @@ def test_per_file_diff_correct_and_zero_for_unmatched_reports(mocker: MockerFixt
     # FileA: Module A in bs AND FileA in bs → diff = 80.0 − 50.0 = +30.0%
     assert "+30.0%" in table
     # FileB: Module B NOT in bs → diff = 0.0%
-    assert "| 90.0% | — | 0.0% | 0.0% | ✅ |" in table
+    assert "| 90.0% | — | — | 0.0% | 0.0% | ✅ |" in table
 
 
 # ---------------------------------------------------------------------------
@@ -1009,4 +1009,4 @@ def test_per_file_diff_zero_when_changed_file_absent_from_baseline(mocker: Mocke
     # FileA.java: report in bs AND file in bs → 80.0 − 50.0 = +30.0%
     assert "+30.0%" in table
     # FileNew.java: report in bs but file not in bs → 0.0%
-    assert "| 75.0% | — | 0.0% | 0.0% | ✅ |" in table
+    assert "| 75.0% | — | — | 0.0% | 0.0% | ✅ |" in table

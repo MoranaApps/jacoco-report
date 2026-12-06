@@ -85,11 +85,11 @@ This is the default.
 | `Report 2 name` | 80.0% / 45.6%   | 72.4%         | 40.0% / 82.0%    | +0.3% / -2.1%     | ✅/✅          |
 | `Report 3 name` | 76.3% / 76.4%   | —             | 50.0% / 76.0%    | -2.5% / -1.2%     | ❌/✅          |
 
-| File Path    | Coverage | Changed lines | Threshold | Δ Coverage | Status |
-|--------------|----------|---------------|-----------|------------|--------|
-| `File1.java` | 90.1%    | 100.0%        | 80.0%     | +0.3%      | ✅     |
-| `File2.java` | 70.5%    | 66.7%         | 80.0%     | -1.0%      | ❌     |
-| `File3.java` | 82.1%    | —             | 80.0%     | +2.7%      | ✅     |
+| File Path    | Coverage | Changed lines | Uncovered lines | Threshold | Δ Coverage | Status |
+|--------------|----------|---------------|-----------------|-----------|------------|--------|
+| `File1.java` | 90.1%    | 100.0%        |                 | 80.0%     | +0.3%      | ✅     |
+| `File2.java` | 70.5%    | 66.7%         | L12–L14, L31    | 80.0%     | -1.0%      | ❌     |
+| `File3.java` | 82.1%    | —             | —               | 80.0%     | +2.7%      | ✅     |
 ```
 
 > - **(O)** — Overall coverage. **(Ch)** — Coverage for changed files.
@@ -97,6 +97,10 @@ This is the default.
 >   and `branch`; `—` when nothing is measurable. The row shows the threshold and ✅/❌ only when
 >   `changed-lines-threshold` is above `0` and a changed line is measurable. Otherwise its Threshold and
 >   Status cells are `—`. See [README](../../README.md#changed-files-and-changed-lines).
+> - **Uncovered lines** — The changed lines of a file that lower its changed-lines coverage, as links to those lines at
+>   the PR's head commit (`L12–L14, L31`). If the head commit is unknown, the ranges are plain text and the job log has
+>   a warning. Up to 10 ranges per file, then `+N more`. Empty when every changed line is covered; `—` when the file is
+>   not measurable. Shown right after **Changed lines**, in the changed-files table only.
 > - **Changed-lines warning** — Lists the changed files left out of the changed-lines coverage. Shown with the detail
 >   tables, not at `minimal`.
 > - **Δ Coverage** column appears only when `baseline-paths` is configured.

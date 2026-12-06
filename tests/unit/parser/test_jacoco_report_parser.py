@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 from pytest_mock import MockerFixture
 
+from jacoco_report.evaluator.coverage_evaluator import CoverageEvaluator
+from jacoco_report.generator.uncovered_lines import uncovered_lines_cell
 from jacoco_report.parser.jacoco_report_parser import JaCoCoReportParser, _index_workspace_files
 from jacoco_report.model.counter import Counter
 from jacoco_report.model.line_coverage import LineCoverage
@@ -779,6 +781,74 @@ def test_fallback_key_matching_two_pr_files_gets_none_changed_lines(tmp_path, mo
     assert file_coverage.lines == {5: LineCoverage(0, 3, 0, 0)}
 
 
+def test_changed_file_gets_the_pr_file_name_it_matched(tmp_path):
+    report_path = _write_line_report(tmp_path / "jacoco.xml", '<line nr="5" mi="0" ci="3" mb="0" cb="0"/>')
+    parser = JaCoCoReportParser(
+        changed_files=["com/example/Example.java"],
+        changed_lines={"com/example/Example.java": frozenset({5})},
+    )
+
+    file_coverage = parser.parse(report_path).changed_files_coverage["com/example/Example.java"]
+
+    assert file_coverage.pr_path == "com/example/Example.java"
+
+
+def test_pr_path_is_the_full_pr_file_name_when_the_key_is_a_suffix(tmp_path, monkeypatch):
+    # No source on disk, so the key is the report's <package>/<sourcefile> and matches the PR file by suffix.
+    monkeypatch.chdir(tmp_path)
+    report_path = _write_line_report(tmp_path / "jacoco.xml", '<line nr="5" mi="0" ci="3" mb="0" cb="0"/>')
+    parser = JaCoCoReportParser(
+        changed_files=["src/main/java/com/example/Example.java"],
+        changed_lines={"src/main/java/com/example/Example.java": frozenset({5})},
+    )
+
+    file_coverage = parser.parse(report_path).changed_files_coverage["com/example/Example.java"]
+
+    assert file_coverage.pr_path == "src/main/java/com/example/Example.java"
+
+
+def test_pr_path_is_none_when_the_key_matches_two_pr_files(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    report_path = _write_line_report(tmp_path / "jacoco.xml", '<line nr="5" mi="0" ci="3" mb="0" cb="0"/>')
+    parser = JaCoCoReportParser(
+        changed_files=["module-a/com/example/Example.java", "module-b/com/example/Example.java"],
+        changed_lines={
+            "module-a/com/example/Example.java": frozenset({5}),
+            "module-b/com/example/Example.java": frozenset({5}),
+        },
+    )
+
+    file_coverage = parser.parse(report_path).changed_files_coverage["com/example/Example.java"]
+
+    assert file_coverage.pr_path is None
+
+
+def test_pr_path_is_none_when_attach_changed_lines_is_false(tmp_path):
+    report_path = _write_line_report(tmp_path / "jacoco.xml", '<line nr="5" mi="0" ci="3" mb="0" cb="0"/>')
+    parser = JaCoCoReportParser(
+        changed_files=["com/example/Example.java"],
+        changed_lines={"com/example/Example.java": frozenset({5})},
+    )
+
+    file_coverage = parser.parse(report_path, attach_changed_lines=False).changed_files_coverage[
+        "com/example/Example.java"
+    ]
+
+    assert file_coverage.pr_path is None
+
+
+def test_pr_path_is_none_when_the_pr_file_has_unknown_lines(tmp_path):
+    report_path = _write_line_report(tmp_path / "jacoco.xml", '<line nr="5" mi="0" ci="3" mb="0" cb="0"/>')
+    parser = JaCoCoReportParser(
+        changed_files=["com/example/Example.java"],
+        changed_lines={"com/example/Example.java": None},
+    )
+
+    file_coverage = parser.parse(report_path).changed_files_coverage["com/example/Example.java"]
+
+    assert file_coverage.pr_path is None
+
+
 def test_changed_lines_of_a_file_not_in_the_map_are_none(tmp_path):
     report_path = _write_line_report(tmp_path / "jacoco.xml", '<line nr="5" mi="0" ci="3" mb="0" cb="0"/>')
     parser = JaCoCoReportParser(
@@ -789,3 +859,33 @@ def test_changed_lines_of_a_file_not_in_the_map_are_none(tmp_path):
     file_coverage = parser.parse(report_path).changed_files_coverage["com/example/Example.java"]
 
     assert file_coverage.changed_lines is None
+
+
+def test_hostile_pr_file_name_reaches_the_uncovered_cell_percent_encoded(tmp_path, monkeypatch, mocker: MockerFixture):
+    # No source on disk, so the key is the report's <package>/<sourcefile>, which the PR file name ends with.
+    monkeypatch.chdir(tmp_path)
+    pr_file = "src/a (1)|x/com/example/Example.java"
+    report_path = _write_line_report(tmp_path / "jacoco.xml", '<line nr="5" mi="1" ci="0" mb="0" cb="0"/>')
+    parser = JaCoCoReportParser(changed_files=[pr_file], changed_lines={pr_file: frozenset({5})})
+    report = parser.parse(report_path)
+    key = "com/example/Example.java"
+    assert report.changed_files_coverage[key].pr_path == pr_file
+
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_metric", return_value="instruction")
+    evaluator = CoverageEvaluator(
+        report_files_coverage=[report],
+        global_min_coverage_overall=0.0,
+        global_min_coverage_changed_files=0.0,
+        report_groups=None,
+        report_thresholds_default=(0.0, 0.0, 0.0),
+    )
+    evaluator.evaluate()
+    (evaluated,) = evaluator.evaluated_reports_coverage.values()
+
+    cell = uncovered_lines_cell(
+        evaluated.changed_lines.uncovered[key], "https://github.com/owner/repo/blob/" + "d" * 40
+    )
+
+    assert cell == (
+        f"[L5](https://github.com/owner/repo/blob/{'d' * 40}/src/a%20%281%29%7Cx/com/example/Example.java#L5)"
+    )

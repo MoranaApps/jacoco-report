@@ -184,7 +184,8 @@ class CoverageEvaluator:
         Adds one changed file to the changed-lines coverage of a report.
 
         A file whose changed lines or line data are unknown is excluded. A metric without a per-line mapping
-        (complexity, method, class) adds nothing.
+        (complexity, method, class) adds nothing. A file with uncovered changed lines and a known PR file name
+        also records those lines as ranges, for the links in the comment and job summary.
 
         Parameters:
             evaluated_coverage (EvaluatedReportCoverage): The report being evaluated
@@ -199,6 +200,9 @@ class CoverageEvaluator:
             evaluated_coverage.changed_lines.add_excluded(key)
         else:
             evaluated_coverage.changed_lines.add_file(key, counter)
+            ranges = file_coverage.uncovered_changed_ranges(metric)
+            if ranges and file_coverage.pr_path is not None:
+                evaluated_coverage.changed_lines.add_uncovered(key, file_coverage.pr_path, tuple(ranges))
 
     def total_coverage_changed_lines(self) -> Optional[float]:
         """
