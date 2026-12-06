@@ -181,7 +181,7 @@ service is needed.
 - `too-many-arguments` is not suppressed (`max-args=8`; pylint doesn't count `self`). Values that travel together go
   in a frozen dataclass instead of separate parameters, e.g. `SummaryRow` (`reached`, `passed`, `threshold`), one row
   of the global summary table in `pr_comment_generator.py` (#271).
-- Tests that mock the PR's files patch `GitHub.get_pr_files` (not `get_pr_changed_files`), returning
+- Tests that mock the PR's files patch `GitHub.get_pr_files`, returning
   `pr_files(names, lines=None)` (`tests/conftest.py`; lines unknown by default). Integration tests use
   `mock_github_offline(mocker, changed_files, changed_lines=None)` (`tests/integration/helpers.py`): without
   `changed_lines` each file has known lines that add nothing, so no changed-lines warning is raised. It also patches
@@ -579,8 +579,9 @@ service is needed.
   content line, which shifts later numbers and lets a PR author forge a hunk header (tests pin both).
   Removed files are absent. No `patch`: `frozenset()` when `changes == 0` (pure rename or mode change), else
   `None` ("lines unknown", one INFO line per run). Reading `PR_FILES_CAP` (3000, the endpoint's cap) files or
-  more logs one WARNING that the list may be truncated. `get_pr_changed_files()` wraps it for the names only; the run
-  does not call it. The orchestrator passes `filenames` and `changed_lines` to the parser.
+  more logs one WARNING that the list may be truncated. `get_pr_files()` is the only reader of the PR files endpoint;
+  names-only callers use `.filenames`. Its tests pin the URL: the passed `pr_number` (never `GITHUB_REF`) and the custom
+  API base. The orchestrator passes `filenames` and `changed_lines` to the parser.
 - `GitHub` (`utils/github.py`) passes `verify=<path>` per request, only when `ca-bundle` is set. Reason: requests lets
   `REQUESTS_CA_BUNDLE`/`CURL_CA_BUNDLE` override `session.verify` but not a per-request `verify`. Unset → no `verify`
   kwarg (tests pin the exact call args).
