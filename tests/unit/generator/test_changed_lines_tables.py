@@ -476,7 +476,7 @@ def test_ghes_links_use_the_server_url(mocker: MockerFixture, monkeypatch):
 
 def test_changed_files_table_with_baseline_links_the_uncovered_ranges(mocker: MockerFixture, monkeypatch):
     gen = _uncovered_generator(mocker, monkeypatch)
-    mocker.patch.object(PRCommentGenerator, "_has_baseline_data", return_value=True)
+    gen.bs_evaluator = gen.evaluator
 
     table = gen.generate_changed_files_table_with_baseline("✅", "❌")
 
@@ -517,7 +517,7 @@ def test_metric_without_line_mapping_has_no_uncovered_column_in_changed_files_ta
     lookup = mocker.patch.object(gen.gh, "get_pull_request_head_sha", return_value=_API_SHA)
 
     without_baseline = gen.generate_changed_files_table_without_baseline("✅", "❌")
-    mocker.patch.object(PRCommentGenerator, "_has_baseline_data", return_value=True)
+    gen.bs_evaluator = gen.evaluator
     with_baseline = gen.generate_changed_files_table_with_baseline("✅", "❌")
 
     assert _table_rows(without_baseline)[0] == ["File Path", "Coverage", "Threshold", "Status"]
