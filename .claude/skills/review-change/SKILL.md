@@ -11,6 +11,7 @@ The user asked for a review by the agents, so hand it to them. Don't review the 
 
 1. **Find the change:** the range, branch or pull request given after the command, else the uncommitted changes. If there is no change, say so and stop.
 2. **Start the `reviewer` agent** on it. Give it the range and the task's `plan.md` if there is one. Don't give it your opinion of the change.
-3. **Also start the `security-reviewer` agent** when the change touches input handling, authentication or access control, secrets, cryptography or dependencies. Run the two at the same time when you can.
-4. **Report** their findings as they gave them, most severe first, one line each with `file:line`, then each agent's verdict. Mark a finding you checked and found wrong, and say why.
-5. **Stop.** Fix nothing. Offer to fix the findings the user picks.
+3. **Also start the `security-reviewer` agent** when the change touches input handling, authentication or access control, secrets, cryptography or dependencies.
+4. **Also start the `ux-designer` agent** for a UX review when the project has it and the change alters what users see or type: pages, components, styles, user-facing text, commands, flags, output or messages. Run the reviewers at the same time when you can.
+5. **Report** their findings as they gave them, most severe first, one line each with `file:line`, then each agent's verdict. Mark a finding you checked and found wrong, and say why.
+6. **Stop.** Fix nothing. Offer to fix the findings the user picks.
