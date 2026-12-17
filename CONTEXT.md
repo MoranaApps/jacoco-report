@@ -633,9 +633,12 @@ service is needed.
     Cuttable sections, in order: detail tables (groups, reports, changed files), the changed-lines excluded-files note
     (`split_excluded`), then the ungrouped-reports warning.
     Tail = metadata footer only. Joined by `\n\n`.
-  - Excluded-files note (`excluded_files_note`): each path is a code span (`_code_span`) whose backtick fence is one
-    longer than the path's longest backtick run, padded with a space when the path starts or ends with a backtick,
-    so a backtick in a path cannot end the span. Group and report names are not yet fenced this way.
+  - Names in code spans: group and report names (`_coverage_table`), ungrouped-report paths and excluded-note paths
+    render through `code_span` (`report_body.py`): a fence one backtick longer than the text's longest backtick
+    run, padded with a space when the text starts or ends with a backtick, so a backtick in a PR-controlled name
+    cannot end the span and inject Markdown. Render any new name in the comment through it, never a bare `` `…` ``.
+    In a table cell, also escape `|` as `\|` (`_name_cell`): a GFM table splits cells on `|` even inside a code span,
+    and drops the backslash of `\|` when it renders. In a list item `|` stays as is (`\|` would show literally).
   - Section shapes: table = 2 header lines + `|` rows; a table whose lines after the header are not all `|` rows is
     never cut. Ungrouped warning = frame before the `- ` items, the items, frame after (Hint, `</details>`); its frame
     stays even when all items are cut (the summary keeps the count).
@@ -646,7 +649,7 @@ service is needed.
     group rows. A row is never
     split. A table with all rows cut is dropped with its header.
   - Names in rows (changed-file names, report names, group names, ungrouped-report paths) get `\r`/`\n` replaced by a
-    space (`_single_line`), so each row is one line.
+    space (`_single_line`), so each row is one line. `_single_line` runs before `code_span`.
   - Note paragraph, placed just before the footer. Comment: `… N row(s) omitted (GitHub's 65,536-character comment
     limit), see the job log.` (`comment`, or `both` when the summary was not written); `see the [job summary](<run
     URL>).` (`both` with the summary written). Job summary: `… N row(s) omitted (GitHub's 1 MiB job summary limit), the
