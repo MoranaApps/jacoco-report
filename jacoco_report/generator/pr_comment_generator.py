@@ -15,6 +15,7 @@ from jacoco_report.evaluator.baseline_comparison import BaselineComparison, Cove
 from jacoco_report.evaluator.baseline_verification import UNVERIFIED_BASELINE_NOTE
 from jacoco_report.evaluator.coverage_evaluator import CoverageEvaluator
 from jacoco_report.generator.report_body import (
+    code_span,
     excluded_files_note,
     split_excluded,
     ReportParts,
@@ -57,6 +58,14 @@ class SummaryRow:
 def _single_line(text: str) -> str:
     """Keep a name on one line, so that a line break in it cannot split its table row or list item."""
     return text.replace("\r", " ").replace("\n", " ")
+
+
+def _name_cell(name: str) -> str:
+    """
+    A name as a table cell: one line, in a code span, with each `|` escaped as `\\|`. A table splits cells on `|`
+    even inside a code span; GitHub drops the backslash of `\\|` when it renders the cell.
+    """
+    return code_span(_single_line(name)).replace("|", "\\|")
 
 
 def _escape_md_link_text(text: str) -> str:
@@ -352,7 +361,7 @@ class PRCommentGenerator:
             return ""
 
         count = len(self.ungrouped_reports)
-        report_list = "\n".join(f"- `{_single_line(report)}`" for report in self.ungrouped_reports)
+        report_list = "\n".join(f"- {code_span(_single_line(report))}" for report in self.ungrouped_reports)
 
         warning_content = (
             f"<details><summary>⚠️ Warning: {count} report{'s' if count > 1 else ''} "
@@ -699,7 +708,7 @@ class PRCommentGenerator:
             cells = [cov, *_changed_lines_cells(ev), thres]
             if delta_cell is not None:
                 cells.append(delta_cell(ev))
-            s += f"\n| `{_single_line(name)}` | {' | '.join(cells)} | {status} |"
+            s += f"\n| {_name_cell(name)} | {' | '.join(cells)} | {status} |"
         return s
 
     def _sorted_report_keys(self, evaluated_reports_coverage: dict[str, EvaluatedReportCoverage]) -> list[str]:
