@@ -40,7 +40,7 @@ Style that a formatter or linter handles, personal preference, hypothetical futu
 
 Start with a one-line verdict: ship, ship after fixes, or needs rework. If there is a plan, list each Must as met or not met, with the evidence in a few words. Then list findings ranked most severe first, at most 10. For each, give `file:line`, what's wrong, a concrete scenario where it breaks, and the fix you suggest. If nothing is worth reporting, say so. An empty review is a valid result.
 
-If the change touches authentication, permissions, untrusted input, secrets, cryptography or dependencies, end by recommending a security review. When the profile is `(sensitive)`, also recommend one for changes to the data it names.
+If the change touches authentication, permissions, untrusted input, secrets, cryptography or dependencies, end by recommending a security review. When the profile is `(sensitive)`, also recommend one for changes to the data it names. If the change alters what users see or type (pages, user-facing text, commands, flags or output) and the project has the `ux-designer` agent, recommend a UX review too.
 
 ## This project
 

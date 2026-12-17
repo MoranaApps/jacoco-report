@@ -21,6 +21,10 @@ Notes: this folder, `.local_context/<slug>/` (never committed)
 
 - [ ] <Question>: <who can answer it>
 
+## User experience
+
+<Only for a change people see or type: the flow, each page's or command's states, and the exact text of labels, messages and errors. Behaviors to check go under Requirements as Musts.>
+
 ## Approach
 
 <What will be built and why. Alternatives considered, one line each. The contract that changes, if any. A diagram of the new design if it helps.>

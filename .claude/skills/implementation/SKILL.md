@@ -13,7 +13,7 @@ A task description, or a plan file with the step numbers to do. Do only the step
 
 ## Steps
 
-1. Read the `CONTEXT.md` files from the root down to the code you will change, then the code itself. Follow the patterns already there.
+1. Read the `CONTEXT.md` files from the root down to the code you will change, then the code itself. Follow the patterns already there. When the step changes what users see or type, also follow the plan's `## User experience` section, and the `web-ux` or `cli-ux` skill if the project has it.
 2. If the step changes a contract (an API spec, message format, schema or shared type), change the contract first, then the code that implements it. Regenerate types or clients from it if the project does that.
 3. Work test-first, following the `tdd` skill: write a failing test, watch it fail, write the simplest code that passes, run the tests, tidy up.
 4. For a bug, reproduce it in a failing test first. If the cause isn't obvious, follow the `debugging` skill.
