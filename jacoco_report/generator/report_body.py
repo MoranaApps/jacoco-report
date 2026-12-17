@@ -57,7 +57,7 @@ def split_ungrouped(warning: str) -> Section:
     return _split_item_list(warning, UNGROUPED_LOG_HEADER)
 
 
-def _code_span(text: str) -> str:
+def code_span(text: str) -> str:
     """
     Wraps text in a Markdown code span whose fence is one backtick longer than the text's longest backtick run,
     so no backtick in the text ends the span early. Pads with a space when the text starts or ends with a backtick.
@@ -70,7 +70,7 @@ def _code_span(text: str) -> str:
 
 def excluded_files_note(paths: list[str]) -> str:
     """The warning that names the changed files left out of the changed-lines coverage, one `- ` item per file."""
-    items = "\n".join(f"- {_code_span(path)}" for path in paths)
+    items = "\n".join(f"- {code_span(path)}" for path in paths)
     return (
         f"<details><summary>⚠️ Warning: {len(paths)} changed file(s) not in changed-lines coverage</summary>\n\n"
         "The following changed files are left out of the changed-lines coverage: their changed lines are unknown "
