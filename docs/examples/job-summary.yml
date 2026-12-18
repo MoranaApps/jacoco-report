@@ -1,0 +1,46 @@
+# docs/examples/job-summary.yml
+#
+# Publishes the JaCoCo report in the job summary of the workflow run instead of a PR comment.
+#
+# Use when: the report is needed without a PR comment, or the token cannot write comments
+# Permissions: contents read (checkout), pull-requests read (changed files); no issues write, since no comment is made
+# Inputs that matter: `report-target` (`summary`), `comment-level`
+# More: ../inputs/report-target.md
+
+name: Publish JaCoCo Report in the job summary
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [master]
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      # ------------------------------------------------------------------
+      # Your build step that produces jacoco.xml goes here.
+      # ------------------------------------------------------------------
+
+      - name: Publish JaCoCo Report
+        uses: MoranaApps/jacoco-report@v3
+        with:
+          # 'summary' writes the report to the job summary only. No PR comment is created, updated or removed.
+          report-target: 'summary'
+
+          # Same values as for the comment. The job summary is cut only above GitHub's 1 MiB limit.
+          comment-level: 'full'
+
+          # 'both' also posts the PR comment. That needs `issues: write` in the job permissions.

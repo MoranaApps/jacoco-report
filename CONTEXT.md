@@ -42,6 +42,8 @@ digging through CI logs.
   token, skipped on forks). Changed-lines fixtures: `tests/data/changed_lines/` and
   `tests/data_baseline/changed_lines/` (outside `test_project/`), pinned by `snapshot_changed_lines*.md`.
 - `docs/inputs/*.md` — one doc per action-input group, linked from `README.md`
+- `docs/examples/*.yml` — one complete consumer workflow per scenario, each with a header comment (use when,
+  permissions, inputs that matter, more); listed in the README → Examples "Pick your scenario" table
 - `.github/workflows/` — CI: static analysis & tests (incl. PR-only `context-check` and `self-test`,
   `actionlint` (lints every workflow file and its `run:` scripts), and `ci-result`, the aggregated `CI result`
   check: see Key decisions; `self-test` runs the composite action itself via `uses: ./` on ubuntu), release draft,
@@ -744,6 +746,14 @@ service is needed.
 - `docs/inputs/*.md` — one file per input group (paths, thresholds, report-groups, comment-level,
   report-target, skip-unchanged, baseline-paths, symbols-and-metric, pr-settings, debug, global-overall-scope,
   ca-bundle)
+- `docs/examples/*.yml` — scenario workflows. `tests/unit/test_docs_examples.py` checks every
+  `MoranaApps/jacoco-report@` step in them: the ref is a major tag (`@v3`), each `with:` key is an `action.yml`
+  input, and the values (with the `action.yml` defaults for the rest, as the runner sets them) pass
+  `ActionInputs.validate_inputs`. An expression in a `with:` value must be a key of `EXPRESSION_VALUES` in that
+  test; any other fails it until it gets a value that passes validation. The `ca-bundle` file check is stubbed (the
+  file is on the runner image), so its value is not validated. The test also fails for an example the README does
+  not link, and for a `gh run list` in an example without `--commit`: the latest master run may not be the PR's base
+  commit, and `no-decrease` is then skipped, so a coverage drop would pass.
 - `docs/v2-v3-migration-guide.md` — breaking changes v2 → v3, and the v3.4.0 caller-visible changes (section 8)
 - `DEVELOPER.md` — local dev setup, running scripts/tests/lint, releasing
 - `.github/copilot-instructions.md` — project-specific additions for Copilot, on top of `AGENTS.md`
