@@ -18,7 +18,7 @@ The value is a **path** to the file, not the certificate content. It is absolute
 - Take the CA file from the runner image or from trusted content, such as the base branch. Never take it from
   a file a pull request can change.
 - Why: a PR that replaces the bundle can make the action send the token over a connection verified against an
-  attacker's CA. This applies to `pull_request_target` with a PR checkout, and to any job that checks out PR head.
+  attacker's CA. This applies to any job that checks out the PR head.
 - A workspace path (`${{ github.workspace }}/...`) is safe only when the job does not check out the PR's copy of
   that file.
 
@@ -63,34 +63,15 @@ The value is a **path** to the file, not the certificate content. It is absolute
 Self-hosted runner whose image provides the corporate root CA at `/etc/ssl/certs/corp-root-ca.pem` (illustrative path):
 
 ```yaml
-name: Publish JaCoCo Report in PR comments
-
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited]
-
-jobs:
-  generate-report:
-    runs-on: self-hosted
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-
-      - name: Publish JaCoCo Report in PR comments
-        uses: MoranaApps/jacoco-report@v3
-        with:
-          ca-bundle: /etc/ssl/certs/corp-root-ca.pem
+with:
+  ca-bundle: /etc/ssl/certs/corp-root-ca.pem
 ```
+
+The tested workflow, with the runner, the checkout and the permissions for the PR comment, is
+[self-hosted-proxy.yml](../examples/self-hosted-proxy.yml).
 
 ## See also
 
+- [self-hosted-proxy.yml](../examples/self-hosted-proxy.yml): tested self-hosted workflow behind a proxy
 - [README: Self-hosted runner behind a corporate proxy](../../README.md#self-hosted-runner-behind-a-corporate-proxy)
 - [README: Troubleshooting](../../README.md#troubleshooting)

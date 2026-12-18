@@ -1,7 +1,7 @@
 # v2 → v3 Migration Guide
 
 This guide covers every breaking change between v2.1.x and v3.0.0,
-plus the v3.4.0 changes in section 8.
+plus the v3.4.0 changes in section 9 and the default changes made within v3.x in section 10.
 Each section shows a before/after workflow snippet and explains the new behaviour.
 
 ---
@@ -14,11 +14,12 @@ Each section shows a before/after workflow snippet and explains the new behaviou
 | 2 | Comment verbosity | [`sensitivity`](#2-sensitivity--removed) | Removed — detail is always on |
 | 3 | Comment mode | [`comment-mode`](#3-comment-mode--removed) | Removed — single comment always |
 | 4 | Module grouping | [`modules`](#4-modules--modules-thresholds--report-groups) + [`modules-thresholds`](#4-modules--modules-thresholds--report-groups) | `report-groups` (YAML) |
-| 5 | Unchanged reports | [`skip-unchanged`](#5-skip-unchanged--scan-stage-filter-breaking-semantic-change) | Reworked — now a scan-stage filter |
+| 5 | Unchanged reports | [`skip-unchanged`](#5-skip-unchanged--hides-unchanged-reports-breaking-semantic-change) | Reworked — hidden from comment rows, still evaluated by default |
 | 6 | Threshold failure | [`fail-on-threshold: true/false`](#6-fail-on-threshold--list-form-only) | Deprecated — use list form |
 | 7 | Comment detail level | [`comment-level: minimal/full`](#7-comment-level--expanded-option-set) | Expanded to six levels |
 | 8 | Input expansion (v3.4.0) | [`$VAR`, `$(…)` in inputs](#8-input-values--no-longer-shell-expanded) | Not expanded — use `${{ … }}` expressions |
-| 9 | Other v3.4.0 changes | [inputs not exported, no `.venv`, `PYTHONPATH` ignored](#other-caller-visible-changes-in-v340) | See section 8 |
+| 9 | Other v3.4.0 changes | [inputs not exported, no `.venv`, `PYTHONPATH` ignored](#9-other-caller-visible-changes-in-v340) | See section 9 |
+| 10 | Default changes within v3.x | [`global-overall-scope` and `paths` defaults](#10-default-changes-within-v3x) | See section 10 |
 
 ---
 
@@ -115,46 +116,46 @@ Each group defines its own paths, optional per-group thresholds, and optional ba
 |-------|----------|-------------|
 | `name` | Yes | Group label shown in the PR comment |
 | `paths` | Yes | List of glob patterns for JaCoCo XML files |
-| `thresholds` | No | `overall*avg*per-file`; missing fields fall back to `report-thresholds-default` |
+| `thresholds` | No | `overall*changed-files-average*per-changed-file`; missing fields fall back to `report-thresholds-default` |
 | `baseline-paths` | No | Per-group baseline XMLs; overrides top-level `baseline-paths` for this group |
 
 ---
 
-## 5. `skip-unchanged` — scan-stage filter (breaking semantic change)
+## 5. `skip-unchanged` — hides unchanged reports (breaking semantic change)
 
-In v2, `skip-unchanged` suppressed comment output and violation reporting for reports with no
-changed files, but only at the comment and evaluation layers (late filter).
+In v2, `skip-unchanged` hid reports with no changed files from the comment and left them out of the
+per-report and per-module threshold violations.
 
-In v3, `skip-unchanged` filters at the **scan stage** — any report with no changed files is
-removed before evaluation begins. If all reports are filtered, the action exits cleanly with
-no comment and no violations.
+In v3, `skip-unchanged` removes a report with no changed files from the comment rows. By default
+(`evaluate-unchanged: 'true'`) it is still checked against the overall threshold, so it can fail the action.
+If all reports are filtered, no comment is posted. See [skip-unchanged](inputs/skip-unchanged.md).
 
 **v2:**
 ```yaml
     skip-unchanged: 'true'
-    # Effect: unchanged reports were hidden in comment and excluded from violations,
-    # but still evaluated internally.
+    # Effect: unchanged reports were hidden from the comment and left out of the per-report and per-module violations.
 ```
 
 **v3:**
 ```yaml
     skip-unchanged: 'true'
-    # Effect: unchanged reports are removed before any evaluation.
-    # They do not appear in the comment or contribute to any threshold check.
+    # Effect: unchanged reports are hidden from the comment rows.
+    # They still count toward the overall threshold (evaluate-unchanged defaults to 'true').
 ```
 
 ### `evaluate-unchanged` (new)
 
-To keep threshold evaluation for filtered reports while still hiding them from the comment, use
-the new `evaluate-unchanged` input:
+`evaluate-unchanged` decides whether filtered reports still count toward the threshold checks.
+Its default, `'true'`, keeps them:
 
 ```yaml
     skip-unchanged: 'true'
-    evaluate-unchanged: 'true'   # default; filtered reports still checked against their threshold
+    evaluate-unchanged: 'true'   # default; filtered reports still checked against the overall threshold
 ```
 
-Set `evaluate-unchanged: 'false'` to fully exclude filtered reports from all evaluation
-(equivalent to the simplest v2 skip behaviour).
+Set `evaluate-unchanged: 'false'` to exclude filtered reports from evaluation (equivalent to the simplest
+v2 skip behaviour), unless `fail-unchanged` is in `fail-on-threshold`. Full rules:
+[skip-unchanged](inputs/skip-unchanged.md).
 
 ---
 
@@ -185,10 +186,11 @@ To fail only on the overall dimension (global overall plus report/group overall 
 
 Note: `overall` is not global-only; report/group overall failures also fail the action.
 
-To enforce threshold failures for unchanged reports filtered by `skip-unchanged: 'true'`:
+To enforce threshold failures for unchanged reports filtered by `skip-unchanged: 'true'`, add `fail-unchanged`.
+The value must list the other checks too ([fail-on-threshold](inputs/thresholds.md#fail-on-threshold)):
 ```yaml
   skip-unchanged: 'true'
-  fail-on-threshold: 'fail-unchanged'
+  fail-on-threshold: 'overall,changed-files-average,per-changed-file,changed-lines,fail-unchanged'
 ```
 
 To disable threshold-based failure entirely:
@@ -204,12 +206,14 @@ v3 adds four new levels. The existing `minimal` and `full` levels are unchanged.
 
 | Level | What is shown |
 |-------|--------------|
-| `none` | Title only — no tables, no comment posted to GitHub |
+| `none` | No comment. A stale comment with the same title is deleted when `update-comment: true` |
 | `minimal` | Global summary table only |
 | `full` | All tables (Global, Groups if configured, Reports, Changed files) *(default)* |
 | `changed` | All tables; rows with no changed files are hidden |
 | `failed` | All tables; only rows failing their threshold are shown |
 | `failed-or-changed` | All tables; union of `changed` and `failed` row sets |
+
+The job summary follows the same level. The full table of levels is in [comment-level](inputs/comment-level.md).
 
 **v2:**
 ```yaml
@@ -254,7 +258,7 @@ Replace the shell syntax with a GitHub expression, which the runner evaluates be
     paths: ${{ github.workspace }}/**/jacoco.xml
 ```
 
-### Other caller-visible changes in v3.4.0
+## 9. Other caller-visible changes in v3.4.0
 
 - **Inputs are no longer exported to later steps.** The action no longer writes its inputs (`INPUT_*`, including
   `token`) to `$GITHUB_ENV`. Later steps in your job no longer see them. To pass a value on, write the same
@@ -274,6 +278,18 @@ Replace the shell syntax with a GitHub expression, which the runner evaluates be
   PR's comments, it logs an error, emits a `::warning::` annotation, and leaves them as they are, so the PR can show
   an older report while the job passes. The same warning is emitted when a comment add, update or delete fails. With
   `update-comment: false`, it no longer reads comments and always appends a new one.
+
+---
+
+## 10. Default changes within v3.x
+
+- **`global-overall-scope` defaults to `all` (since v3.1.0).** With `report-groups`, the action also scans the
+  top-level `paths` and counts the reports no group matches in the global overall number, with one warning line
+  for each. Set `global-overall-scope: 'groups-only'` to keep the earlier behaviour. See
+  [global-overall-scope](inputs/global-overall-scope.md).
+- **`paths` defaults to `**/jacoco.xml` (since v3.1.0).** Before v3.1.0 it had no default. Leave `paths` unset to
+  use the default. With `report-groups` and `global-overall-scope: all`, `paths: ''` turns off the top-level scan.
+  See [paths](inputs/paths.md).
 
 ---
 

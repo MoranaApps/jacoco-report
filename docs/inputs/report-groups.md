@@ -47,7 +47,7 @@ overall * changed-files-average * per-changed-file
 | Position | Dimension | Example |
 |----------|-----------|---------|
 | 1 | Overall coverage (all files in group) | `80` |
-| 2 | Average coverage across changed files | `70` |
+| 2 | Coverage of all changed files counted together (a larger file weighs more) | `70` |
 | 3 | Minimum coverage per individual changed file | `60` |
 
 A field may be left empty to inherit from `report-thresholds-default`:
@@ -117,9 +117,7 @@ and the Reports table:
 When `report-groups` is empty, or when `comment-level` is `minimal` / `none`, the Groups table
 is omitted.
 
-`changed-lines-threshold` applies to the global Changed Lines row only. Groups and reports have no changed-lines
-threshold, so their Changed lines column shows coverage only.
-See [thresholds.md](thresholds.md#changed-lines-threshold).
+Groups and reports have no changed-lines threshold; see [thresholds.md](thresholds.md#changed-lines-threshold).
 
 ## Examples
 

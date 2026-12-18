@@ -46,7 +46,7 @@ inputs:
     description: >
       Define named report groups. When provided, paths can be omitted and groups define their own paths.
       YAML list; each entry: name (required), paths (required list of globs),
-      thresholds (optional O*A*P string), baseline-paths (optional list).
+      thresholds (optional string overall*changed-files-average*per-changed-file), baseline-paths (optional list).
     required: false
     default: ''
   skip-unchanged:

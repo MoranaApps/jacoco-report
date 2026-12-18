@@ -6,18 +6,14 @@ In a typical PR only a subset of modules have changed files. Without filtering, 
 in the PR comment — including modules nobody touched — which adds noise and can cause threshold
 failures on modules irrelevant to the PR.
 
-`skip-unchanged: true` removes reports with **no changed files** from the scan at the earliest
-possible stage (before evaluation begins), not just from the comment. This is the key difference
-from v2, where unchanged reports were still evaluated internally even when hidden.
+`skip-unchanged: true` hides reports with **no changed files** from the comment rows. Their coverage still counts
+in the overall coverage total.
 
-`evaluate-unchanged` gives back control over the threshold pass for those filtered reports.
-When `true` (the default), filtered reports still contribute to overall threshold evaluation even
-though they do not appear in the PR comment. When `false`, they are excluded from evaluation as well,
-unless `fail-unchanged` is in `fail-on-threshold`.
+`evaluate-unchanged` (default `true`) decides whether those reports still take part in threshold and `no-decrease`
+evaluation. [Impact](#impact) lists what each combination can fail.
 
-If all reports are filtered, no comment is posted. With `evaluate-unchanged: false` (and no
-`fail-unchanged`), nothing is evaluated and no threshold failures are raised; otherwise the filtered
-reports are still evaluated for the threshold result, `no-decrease` included.
+If every report is filtered, no PR comment is written. With `report-target` `summary` or `both` (and `comment-level`
+not `none`), the job summary gets a short all-unchanged message instead; see [report-target.md](report-target.md).
 
 ## Valid values
 
@@ -33,8 +29,20 @@ reports are still evaluated for the threshold result, `no-decrease` included.
 | `skip-unchanged` | `evaluate-unchanged` | Comment rows for unchanged reports | Can unchanged reports fail the action? |
 |------------------|----------------------|------------------------------------|----------------------------------------|
 | `false`          | any                  | Shown (normal flow)                | Yes (normal evaluation)                |
-| `true`           | `false`              | Hidden                             | Only with `fail-unchanged` (overall threshold and `no-decrease` report rows) |
-| `true`           | `true`               | Hidden                             | Yes (overall threshold and `no-decrease` only) |
+| `true`           | `false`              | Hidden                             | Only with `fail-unchanged`: each one's overall threshold and its `no-decrease` row |
+| `true`           | `true`               | Hidden                             | Yes: the global overall threshold, each one's overall threshold and its `no-decrease` row |
+
+## `no-decrease` for filtered reports
+
+How the [`no-decrease` gate](thresholds.md#no-decrease-rules) treats the filtered reports:
+
+| `evaluate-unchanged` | `fail-unchanged` | Filtered reports in the gate |
+|----------------------|------------------|------------------------------|
+| `true` | any | Checked as report rows; they also count in the global and group rows. |
+| `false` | `false` | Not checked. They count only as baseline matches. |
+| `false` | `true` | Checked as report rows. The global and group rows still cover only reports with changed files. If only filtered reports match the baseline, the global row is skipped with an INFO log line. |
+
+If every report is filtered and none is evaluated (`evaluate-unchanged: false`, no `fail-unchanged`), the gate passes.
 
 ## Examples
 
@@ -66,9 +74,11 @@ reports are still evaluated for the threshold result, `no-decrease` included.
 
 ### Fail the action when unchanged filtered reports drop below threshold
 
+The value lists every check that should fail; see [fail-on-threshold](thresholds.md#fail-on-threshold).
+
 ```yaml
     skip-unchanged: 'true'
-    fail-on-threshold: 'fail-unchanged'
+    fail-on-threshold: 'overall,changed-files-average,per-changed-file,changed-lines,fail-unchanged'
 ```
 
 ## See also

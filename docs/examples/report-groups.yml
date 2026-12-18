@@ -52,6 +52,8 @@ jobs:
 
           # Named report groups. When report-groups is set, top-level
           # paths can be omitted — each group defines its own paths.
+          # The baseline folders below are not created by this workflow: an earlier step must fill them
+          # (see ../inputs/baseline-paths.md and no-decrease.yml).
           report-groups: |
             - name: backend
               paths:

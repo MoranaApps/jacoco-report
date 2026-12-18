@@ -3,7 +3,7 @@
 ## Theory
 
 When `report-groups` is configured the action scans each group's own `paths` list to find reports
-for group evaluation. Without extra configuration this means a JaCoCo XML file that exists in the
+for group evaluation. With `groups-only` this means a JaCoCo XML file that exists in the
 repository but is not matched by any group's `paths` pattern is invisible to the global overall
 coverage number — potentially masking low-coverage modules.
 
@@ -12,7 +12,11 @@ coverage number — potentially masking low-coverage modules.
 | Value | Behaviour |
 |-------|-----------|
 | `all` **(default)** | The top-level `paths` scan runs in addition to the group scans. Every report found by `paths` contributes to the global overall number, even if it is not part of any group. Ungrouped reports are not evaluated against group thresholds and do not appear in the Groups table — only the global number is affected. |
-| `groups-only` | Only reports matched by a group's `paths` pattern count toward global overall. No additional top-level scan is performed. This was the behaviour before this input was introduced. |
+| `groups-only` | Only reports matched by a group's `paths` pattern count toward global overall. No top-level scan is performed, so ungrouped reports are left out. |
+
+Of this input's values, only `groups-only` removes reports from the global overall number, and only the ungrouped
+ones. Grouped reports always count, whatever `paths` matches, so `paths` cannot narrow the global number.
+`exclude-paths` still removes files from every scan.
 
 This input has no effect when `report-groups` is not configured: the top-level `paths` scan is
 always used in that case.
@@ -20,23 +24,25 @@ always used in that case.
 ## Ungrouped report warning
 
 When `global-overall-scope: all` and a report is found by the top-level `paths` scan but matched
-by no group, the action emits a `WARNING` in the run log:
+by no group, the action logs one `WARNING` line for it:
 
-```
-WARNING: Report 'infra/target/jacoco.xml' is not assigned to any report group.
-         Including in global overall coverage (global-overall-scope=all).
+```text
+2026-01-01 12:00:00 - WARNING - Report 'infra/target/jacoco.xml' is not assigned to any report group. Including in global overall coverage (global-overall-scope=all). Set global-overall-scope: groups-only to exclude ungrouped reports.
 ```
 
 Use these warnings to discover modules that are present in your repository but missing from your
 group configuration.
 
+## Impact
+
+- Only with `report-groups` set. It changes the global numbers only: overall and changed-files coverage, their
+  thresholds and Δ, and the global `no-decrease` row. Group rows and per-group thresholds do not change.
+- With `all`, ungrouped reports count in the global numbers. With `groups-only`, the top-level scan does not run, so
+  they are not read at all.
+
 ## Valid values
 
-`all` | `groups-only`
-
-## Default
-
-`all`
+`all` (default) | `groups-only`
 
 ## Examples
 
@@ -67,8 +73,8 @@ groups contribute only to the global overall, with a warning.
 
 ### Restrict global overall to grouped reports only
 
-Use `groups-only` to reproduce the pre-default behaviour: global overall is the aggregate of
-exactly the reports belonging to defined groups.
+Use `groups-only` so that global overall is the aggregate of exactly the reports belonging to
+defined groups.
 
 ```yaml
 - uses: MoranaApps/jacoco-report@v3
@@ -82,33 +88,6 @@ exactly the reports belonging to defined groups.
       - name: frontend
         paths:
           - frontend/**/jacoco.xml
-```
-
----
-
-### Narrow global overall to a subset of modules
-
-Set `paths` to a specific glob and `global-overall-scope: all` to control exactly which modules
-feed the global number, independently of group membership.
-
-```yaml
-- uses: MoranaApps/jacoco-report@v3
-  with:
-    paths: |
-      core/**/jacoco.xml
-      api/**/jacoco.xml
-    global-thresholds: '80*0'
-    global-overall-scope: 'all'
-    report-groups: |
-      - name: core
-        paths:
-          - core/**/jacoco.xml
-      - name: api
-        paths:
-          - api/**/jacoco.xml
-      - name: infra
-        paths:
-          - infra/**/jacoco.xml   # counted in groups table but NOT in global overall
 ```
 
 ## See also

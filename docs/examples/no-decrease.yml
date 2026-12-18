@@ -71,8 +71,8 @@ jobs:
         run: mvn -B verify
 
       # --workflow must name the file this workflow is saved as. --commit picks the master run of the PR's base
-      # commit, not just the latest one. The step fails when that run has not finished successfully yet, so
-      # no-decrease is never skipped for a baseline from another commit; re-run the job once the run is done.
+      # commit, not just the latest one. The step fails when that commit has no successful run yet: re-run the job
+      # once a running one finishes, or update the PR branch from master when the commit never had one.
       - name: Download the baseline of the base commit
         env:
           GH_TOKEN: ${{ github.token }}

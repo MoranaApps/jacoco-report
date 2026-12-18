@@ -4,9 +4,8 @@
 
 These inputs control **how the action identifies the pull request and manages its comment**.
 
-`pr-number` is normally auto-detected from the GitHub Actions event context. The explicit input
-exists for workflows where the trigger event does not carry a PR number directly — for example, a
-`workflow_run` triggered by a CI job on a non-PR branch that then needs to comment on the originating PR.
+Leave `pr-number` empty: the action then reads the number from the `pull_request` event payload. Setting it also
+changes where the head commit comes from (see Impact).
 
 `title` is the heading of the PR comment block. It also acts as the **comment identity key**: when
 `update-comment: true`, the action searches for an existing comment whose first line matches the
@@ -27,10 +26,12 @@ See [report-target.md](report-target.md).
 
 ## Impact
 
-- `pr-number` — if auto-detection fails (e.g. wrong event type), the action logs an error and fails.
-  Set this explicitly to avoid ambiguity. The changed-file list and the comment both come from the PR this sets.
-  It also decides where the head commit comes from (for the uncovered-line links): with it set, one
-  `GET /repos/{repo}/pulls/{n}` API call, made only when a range is shown; otherwise the event payload.
+- `pr-number` — the run fails when no valid number is found: the input is not an integer, or the event payload has no
+  number. The log then ends with `Not a pull request event. Ending run of Jacoco Report.`, and the line before it
+  names the cause (for example `'pr-number' input 'abc' is not a valid integer.`).
+  The changed-file list and the comment both come from the PR this number names. With the input set, the head commit
+  (for the uncovered-line links) comes from one `GET /repos/{repo}/pulls/{n}` call, made only when a range is shown;
+  with it empty, from the event payload.
 - `title` — changing the title mid-project creates a new comment; the old one is orphaned unless
   manually deleted.
 - `update-comment: true` — if the action can't read the PR's comments, it logs an error, emits a warning
@@ -39,16 +40,6 @@ See [report-target.md](report-target.md).
   audit trails or when multiple parallel jobs each post their own report.
 
 ## Examples
-
-### Explicit PR number
-
-```yaml
-- name: Publish JaCoCo Report
-  uses: MoranaApps/jacoco-report@v3
-  with:
-    paths: '**/jacoco/**/*.xml'
-    pr-number: '${{ github.event.pull_request.number }}'
-```
 
 ### Custom title
 
