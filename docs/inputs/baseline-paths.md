@@ -1,4 +1,4 @@
-# `baseline-paths`
+# `baseline-paths`, `baseline-sha` and `baseline-metadata-path`
 
 ## Theory
 
@@ -15,6 +15,10 @@ the name pairing is unambiguous. When a report has no matching baseline entry, i
 Every Δ is a change in **percentage points**: the coverage now minus the coverage in the baseline. For
 the global and group rows, reports without a baseline match count as unchanged, so a baseline that
 covers only some reports still shows their change, weighted by the size of the whole set.
+
+The comment shows Δ with two decimals. The global and group rows round the exact change. A report row subtracts
+the two rounded coverages, so its Δ can differ from the exact change by up to 0.01 points. For example,
+80.006 % → 80.002 % (an exact change of -0.004) is shown as 80.01 % → 80.0 %, a Δ of `-0.01`.
 
 When `report-groups` is configured, per-group `baseline-paths` override the top-level value for
 that specific group. If top-level `baseline-paths` is set and multiple groups omit their own
@@ -36,9 +40,8 @@ only the current scan and does not affect the baseline scan, so exclude the base
 
 ## Impact
 
-- Adds a **Δ Coverage** column to all comment tables (global, groups, reports, changed-files). The Changed lines
-  column and row have no Δ; they show the PR's changed-lines coverage only, with `—` in the Δ cell. The Uncovered lines
-  column has no Δ either.
+- Adds a **Δ Coverage** column to all comment tables (global, groups, reports, changed-files). Changed lines have no
+  Δ; see [Changed lines in the comment](comment-level.md#changed-lines-in-the-comment).
 - The column is omitted only when no baseline data exists at all.
 - Sets the outputs `coverage-overall-delta` and `coverage-changed-files-delta` (the global row's Δ,
   e.g. `-0.59`) and adds `delta` (`{"overall": …, "changed_files": …}`) to each matched entry of
@@ -59,7 +62,8 @@ baseline comes from the PR's base commit.
 
 The check is about consistency, not authenticity: the metadata file comes from the same artifact as the reports, so
 whoever produced the artifact also chose its `sha`. Download baselines only from runs you trust, such as pushes to
-`master` (the consumer example below uses `--event push`, so a pull-request run from a fork's `master` is not picked).
+`master` (the consumer in [no-decrease.yml](../examples/no-decrease.yml) uses `--event push`, so a pull-request run
+from a fork's `master` is not picked).
 
 | Input | Value |
 |-------|-------|
@@ -103,6 +107,10 @@ The output `baseline-verified` is `true`, `false`, or empty when verification is
 
 ## Examples
 
+The examples read the master reports from `baseline/master/`. An earlier step must download them there: see
+[Verified baseline](#verified-baseline-producer-and-consumer-workflows) or the tested
+[no-decrease.yml](../examples/no-decrease.yml).
+
 ### Compare against stored master reports
 
 ```yaml
@@ -136,10 +144,7 @@ The output `baseline-verified` is `true`, `false`, or empty when verification is
 Fails the step when overall coverage drops against the baseline. The base-branch reports must already be in
 `baseline/master/jacoco/` before this step, for example downloaded by an earlier step.
 
-Listing only `no-decrease` replaces the default `fail-on-threshold` list
-(`overall,changed-files-average,per-changed-file,changed-lines`).
-To keep those checks, list them too:
-`fail-on-threshold: 'overall,changed-files-average,per-changed-file,changed-lines,no-decrease'`.
+The value lists every check that should fail; see [fail-on-threshold](thresholds.md#fail-on-threshold).
 
 ```yaml
 - name: Publish JaCoCo Report
@@ -148,88 +153,28 @@ To keep those checks, list them too:
     paths: '**/jacoco/**/*.xml'
     exclude-paths: 'baseline/**'
     baseline-paths: 'baseline/master/jacoco/**/*.xml'
-    fail-on-threshold: 'no-decrease'
+    fail-on-threshold: 'overall,changed-files-average,per-changed-file,changed-lines,no-decrease'
 ```
 
 ### Verified baseline: producer and consumer workflows
 
-The producer runs on every push to `master`. It stores the test reports and a metadata file with the commit SHA
-as one artifact. The consumer runs on pull requests. It downloads the latest successful `master` artifact and
-passes the PR's base SHA, so the baseline is verified before `no-decrease` uses it.
+The tested workflow is [no-decrease.yml](../examples/no-decrease.yml). It has two jobs:
 
-Producer (`.github/workflows/baseline.yml`):
+- **Producer** (`push` to `master`): runs the tests and uploads the `jacoco.xml` reports and a
+  `baseline-metadata.json` file with the commit SHA, as the `jacoco-baseline` artifact.
+- **Consumer** (`pull_request`): runs the tests, downloads the `jacoco-baseline` artifact of the PR's base commit
+  into `baseline/master/`, and passes `baseline-sha` and `baseline-metadata-path`. The baseline is verified before
+  `no-decrease` uses it.
 
-```yaml
-name: Coverage baseline
-on:
-  push:
-    branches: [master]
+The download step passes `--commit "$BASE_SHA"` (`BASE_SHA: ${{ github.event.pull_request.base.sha }}`) to
+`gh run list`, so it picks the run of the PR's base commit. Without `--commit`, the latest successful `master` run
+is used. That run is not always the base commit, so the baseline is unverified and `no-decrease` is skipped with a
+warning.
 
-permissions:
-  contents: read
-
-jobs:
-  baseline:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Run tests
-        run: mvn -B verify
-      - name: Write baseline metadata
-        env:
-          COMMIT_SHA: ${{ github.sha }}
-        run: |
-          printf '{"sha": "%s"}\n' "$COMMIT_SHA" > baseline-metadata.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: jacoco-baseline
-          path: |
-            **/target/site/jacoco/jacoco.xml
-            baseline-metadata.json
-          if-no-files-found: error
-```
-
-Consumer (`.github/workflows/pr-coverage.yml`):
-
-```yaml
-name: PR coverage
-on:
-  pull_request:
-
-permissions:
-  contents: read
-  pull-requests: write
-  actions: read # needed to list and download the master run's artifact
-
-jobs:
-  coverage:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Run tests
-        run: mvn -B verify
-      - name: Download the latest master baseline
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          run_id=$(gh run list --branch master --event push --workflow baseline.yml --status success --limit 1 \
-            --json databaseId -q '.[0].databaseId')
-          gh run download "$run_id" -n jacoco-baseline -D baseline/master
-      - name: Publish JaCoCo Report
-        uses: MoranaApps/jacoco-report@v3
-        with:
-          paths: '**/jacoco.xml'
-          exclude-paths: 'baseline/**'
-          baseline-paths: 'baseline/master/**/jacoco.xml'
-          baseline-sha: ${{ github.event.pull_request.base.sha }}
-          baseline-metadata-path: baseline/master/baseline-metadata.json
-          fail-on-threshold: 'overall,changed-files-average,per-changed-file,changed-lines,no-decrease'
-```
-
-The latest successful `master` run is not always the PR's base commit. Then the baseline is unverified and
-`no-decrease` is skipped with a warning. To download the run for the base commit itself, pass the SHA to
-`gh run list`, for example `--commit "$BASE_SHA"` with `BASE_SHA: ${{ github.event.pull_request.base.sha }}` in
-the step's `env`. If that run does not exist, the download step fails.
+If the base commit has no successful run of this workflow, the download step fails and the job does not pass. If
+that run is still in progress, re-run the job once it has finished. If the commit never had one (for example, it
+predates this workflow), re-running does not help: update the PR branch from `master`, so that its base commit is a
+newer `master` commit with a successful run.
 
 ### Per-group baselines (via `report-groups`)
 
@@ -237,5 +182,6 @@ See [report-groups.md](report-groups.md) — each group supports its own `baseli
 
 ## See also
 
+- [no-decrease.yml](../examples/no-decrease.yml) — tested producer and consumer workflow for a no-decrease gate
 - [report-groups.md](report-groups.md) — per-group `baseline-paths` configuration
 - [comment-level.md](comment-level.md) — interaction with `baseline-paths` (Δ column visibility)

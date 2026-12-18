@@ -488,7 +488,7 @@ class PRCommentGenerator:
         )
 
     # Full example of the table
-    # | Metric (Instruction) | Coverage | Threshold | Δ Coverage | Status |
+    # | Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
     # |----------------------|----------|-----------|------------|--------|
     # | **Overall**          | 85.2%    | 80%       | +1,3%      | ✅      |
     # | **Changed Files**    | 78.4%    | 80%       | 0.3%       | ❌      |

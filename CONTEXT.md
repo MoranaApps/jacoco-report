@@ -59,6 +59,11 @@ digging through CI logs.
 - `.claude/` (agents, skills), `.local_context/README.md` + `.gitignore`, and `AGENTS.md` above "This
   project" — the agentic-defaults kit, installed by `agd`; `.agd.lock` pins the kit version, packs and
   file hashes. Kit updates replace these files; don't hand-edit them (see `AGENTS.md` → "Kit files").
+- `.claude/agents/docs-reviewer.md` — project-only agent (not in `.agd.lock`, so kit updates keep it; edit it freely).
+  It reads the user-facing docs as a user would (structure against the expected outline written in the agent,
+  readability, repeated facts, examples) and reports findings; it edits nothing, the `documenter` applies the agreed
+  fixes. It runs last in an epic: `.github/ISSUE_TEMPLATE/epic_task.md` ends with a "Docs review" subtask. When the
+  docs layout changes (a new kind of page, a renamed section), update the outline in the agent file too.
 
 ## How it fits together
 
@@ -744,7 +749,7 @@ service is needed.
 ## Read more
 
 - `docs/inputs/*.md` — one file per input group (paths, thresholds, report-groups, comment-level,
-  report-target, skip-unchanged, baseline-paths, symbols-and-metric, pr-settings, debug, global-overall-scope,
+  report-target, skip-unchanged, baseline-paths, metric, symbols-and-metric, pr-settings, debug, global-overall-scope,
   ca-bundle)
 - `docs/examples/*.yml` — scenario workflows. `tests/unit/test_docs_examples.py` checks every
   `MoranaApps/jacoco-report@` step in them: the ref is a major tag (`@v3`), each `with:` key is an `action.yml`
@@ -754,6 +759,6 @@ service is needed.
   file is on the runner image), so its value is not validated. The test also fails for an example the README does
   not link, and for a `gh run list` in an example without `--commit`: the latest master run may not be the PR's base
   commit, and `no-decrease` is then skipped, so a coverage drop would pass.
-- `docs/v2-v3-migration-guide.md` — breaking changes v2 → v3, and the v3.4.0 caller-visible changes (section 8)
+- `docs/v2-v3-migration-guide.md` — breaking changes v2 → v3, the v3.4.0 caller-visible changes (section 9) and the v3.x default changes (section 10)
 - `DEVELOPER.md` — local dev setup, running scripts/tests/lint, releasing
 - `.github/copilot-instructions.md` — project-specific additions for Copilot, on top of `AGENTS.md`

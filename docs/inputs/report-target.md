@@ -9,8 +9,9 @@
   which the action never reads or changes.
 - `both`: the PR comment and the job summary.
 
-`summary` is an optional second channel, not a replacement for the comment. It is also the way to get the report
-without write permission, because it makes no comment API call (see [Permissions](#permissions)).
+`summary` writes no PR comment, so it replaces the comment; `both` keeps both. `comment` stays the default. `summary`
+is also the way to get the report without write permission, because it makes no comment API call (see
+[Permissions](#permissions)).
 
 `comment-level` controls **what** the report contains and applies to both channels. For a given `comment-level`,
 the comment and the job summary get the same content. They differ only in the length limit and in the note that
@@ -104,46 +105,26 @@ permission.
 
 ## Example
 
-Job summary only, with the minimum permissions:
+Job summary only:
 
 ```yaml
-name: Publish JaCoCo Report in the job summary
-
-on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-
-jobs:
-  generate-report:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-
-      - name: Publish JaCoCo Report
-        uses: MoranaApps/jacoco-report@v3
-        with:
-          report-target: summary
+with:
+  report-target: summary
 ```
 
 Comment and job summary:
 
 ```yaml
-      - name: Publish JaCoCo Report
-        uses: MoranaApps/jacoco-report@v3
-        with:
-          report-target: both
+with:
+  report-target: both
 ```
+
+The tested workflow, with the checkout, the Python setup and the minimum permissions for `summary`, is
+[job-summary.yml](../examples/job-summary.yml).
 
 ## See also
 
+- [job-summary.yml](../examples/job-summary.yml): tested workflow that publishes the report in the job summary
 - [comment-level.md](comment-level.md): what the report contains, for both channels
 - [pr-settings.md](pr-settings.md): `update-comment` and `title`
 - [README: Requirements](../../README.md#requirements): token permissions

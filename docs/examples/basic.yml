@@ -4,7 +4,7 @@
 #
 # Use when: the project has one build that writes one jacoco.xml file
 # Permissions: contents read (checkout), pull-requests read (changed files), issues write (PR comment)
-# Inputs that matter: `paths`, `global-thresholds`, `fail-on-threshold`, `comment-level`
+# Inputs that matter: `paths`, `global-thresholds`, `comment-level`
 # More: ../inputs/thresholds.md
 
 name: Coverage Report
@@ -53,9 +53,7 @@ jobs:
           # Use report-thresholds-default together with report-groups for multi-module projects.
           global-thresholds: '80*70'
 
-          # Which threshold breaches fail the action.
-          # Leave empty ('') to never fail on thresholds.
-          fail-on-threshold: 'overall,changed-files-average,per-changed-file,changed-lines'
+          # Threshold breaches fail the action by default; fail-on-threshold in ../inputs/thresholds.md changes that.
 
           # Comment verbosity: none | minimal | full | changed | failed | failed-or-changed
           comment-level: 'full'

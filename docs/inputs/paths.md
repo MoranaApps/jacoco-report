@@ -9,10 +9,10 @@ repository-relative patterns and absolute `${{ github.workspace }}` paths are su
 `exclude-paths` is applied after `paths` — any XML file whose path matches an exclude glob is
 dropped from the scan before evaluation begins.
 
-`paths` defaults to `**/jacoco.xml` and must always be non-empty. When `report-groups` is
-configured each group's own `paths` list controls which reports belong to that group, but the
-top-level `paths` is still used to compute the global overall coverage (see
-[global-overall-scope.md](global-overall-scope.md)).
+`paths` defaults to `**/jacoco.xml`. An empty value falls back to that default unless `report-groups` is configured.
+With `report-groups`, each group's own `paths` list controls which reports belong to that group. The top-level
+`paths` adds the ungrouped reports to the global overall coverage only with `global-overall-scope: all` (the
+default), and an empty value then means no top-level scan (see [global-overall-scope.md](global-overall-scope.md)).
 
 ## Valid values
 

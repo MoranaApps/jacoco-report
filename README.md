@@ -43,8 +43,8 @@ which files changed, what their coverage is, and whether thresholds are met, wit
 
 Key capabilities:
 
-- **Global thresholds** — enforce overall and average-changed minimums in one input, and a minimum for the changed
-  lines in `changed-lines-threshold`.
+- **Global thresholds** — enforce minimums for the overall and the changed-files coverage in one input, and a minimum
+  for the changed lines in `changed-lines-threshold`.
 - **Report groups** — organise multi-module projects into named groups with per-group thresholds.
 - **Baseline comparison** — show Δ coverage against a stored baseline (e.g. the `master` branch reports), and
   optionally fail a PR that lowers coverage (`fail-on-threshold: no-decrease`).
@@ -93,48 +93,30 @@ For thresholds, report groups and baselines, see [Usage](#usage) and [Examples](
 
 ## Usage
 
-```yaml
-name: Publish JaCoCo Report in PR comments
-
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited]
-    branches: [ master ]
-
-jobs:
-  generate-report:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-
-      - name: Publish JaCoCo Report in PR comments
-        uses: MoranaApps/jacoco-report@v3
-        with:
-          paths: |
-            src/reports/jacoco/jacoco.xml
-            **/jacoco.xml
-            **/reports/**/*.xml
-            ${{ github.workspace }}/**/jacoco.xml
-          global-thresholds: '80*70'           # overall * changed-files-average
-
-```
+Copy [docs/examples/basic.yml](docs/examples/basic.yml) for a single-module project, and set its inputs from
+[Action Inputs](#action-inputs). For multi-module projects, baselines and other setups, see [Examples](#examples).
 
 ---
 
 ### Changed files and changed lines
 
+A `full` comment with `baseline-paths` set looks like this (abridged):
+
+```text
+| Metric (instruction) | Coverage | Threshold | Δ Coverage | Status |
+|----------------------|----------|-----------|------------|--------|
+| **Changed Files**    | 78.4%    | 80.0%     | -0.3%      | ❌     |
+| **Changed Lines**    | 91.7%    | —         | —          | —      |
+
+| File Path    | Coverage | Changed lines | Uncovered lines | Threshold | Δ Coverage | Status |
+|--------------|----------|---------------|-----------------|-----------|------------|--------|
+| `File2.java` | 70.5%    | 66.7%         | L12–L14, L31    | 80.0%     | -1.0%      | ❌     |
+```
+
 The comment and the outputs show two coverage numbers for the pull request:
 
-- **Changed files** (`coverage-changed-files`): the coverage of each file the PR touches, measured on the whole file.
+- **Changed files** (`coverage-changed-files`): the coverage of the files the PR touches, measured on the whole files
+  and counted together, so a larger file weighs more. This is the value the changed-files threshold checks.
 - **Changed lines** (`coverage-changed-lines`): the coverage of only the lines the PR adds or modifies. It shows how
   well the new code is tested, whatever the rest of the file looks like. Lines that JaCoCo has no entry for (blank
   lines, comments, declarations) are not counted.
@@ -142,21 +124,8 @@ The comment and the outputs show two coverage numbers for the pull request:
 For example, a PR that changes 10 lines of a 1,000-line file can show `91.67%` for the changed file and `66.67%`
 for the changed lines.
 
-- Changed lines are computed for the `metric` values `instruction`, `branch` and `line`. With `complexity`, `method`
-  or `class`, the columns are hidden and the output is empty.
-- With `changed-lines-threshold` above `0`, the **Changed Lines** row shows the threshold and whether the run meets it.
-  The step fails on it only when `fail-on-threshold` has `changed-lines`, which the default list includes. See
-  [thresholds](docs/inputs/thresholds.md#changed-lines-threshold).
-- A changed file is left out of the changed-lines coverage, listed under a warning in the comment and logged as a
-  warning, when GitHub gives no patch for it (for example, a very large diff) or the JaCoCo report has no line data
-  for it.
-- When no changed line is measurable, the cell shows `—` and the output is empty.
-- **Uncovered lines** (changed-files table, right after `Changed lines`): the changed lines of a file that lower its
-  changed-lines coverage, as ranges such as `L10–L14, L31`. Each range links to those lines in the file at the PR's
-  head commit. If that commit is unknown, the ranges are plain text and the job log has a warning. Up to 10 ranges per
-  file are listed, then `+N more`. An empty cell means every changed line is covered; `—` means the file is not
-  measurable.
-- With `baseline-paths`, changed lines have no Δ column; see [baseline-paths](docs/inputs/baseline-paths.md).
+Changed lines are computed only for the `metric` values `instruction`, `branch` and `line`; see
+[Metric](docs/inputs/metric.md).
 
 To fail a PR whose new lines are not tested enough, set a minimum for them:
 
@@ -166,6 +135,14 @@ To fail a PR whose new lines are not tested enough, set a minimum for them:
     changed-lines-threshold: '80'
 ```
 
+With `changed-lines-threshold` above `0`, the step fails when the changed-lines coverage is below it and
+`fail-on-threshold` has `changed-lines`, which the default list includes. See
+[thresholds](docs/inputs/thresholds.md#changed-lines-threshold).
+
+How the comment shows changed lines (files left out and their warning, the `—` cases, the Uncovered lines column,
+and the absence of a Δ column) is in
+[comment-level](docs/inputs/comment-level.md#changed-lines-in-the-comment).
+
 ### Action Inputs
 
 Input values are passed to the action exactly as written: `$VAR`, `$(…)` and backticks are not expanded by the shell. To use a runner value or environment variable, write an expression such as `${{ github.workspace }}` or `${{ env.MY_VAR }}`. This changed in v3.4.0; see [section 8 of the migration guide](docs/v2-v3-migration-guide.md#8-input-values--no-longer-shell-expanded).
@@ -173,29 +150,29 @@ Input values are passed to the action exactly as written: `$VAR`, `$(…)` and b
 | Name                | Description                                                                                                                                                                                                                    | Required | Default                                          |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------|--------------------------------------------------|
 | `token`             | GitHub token for authentication with the repository. Set it only to use a personal access token or a GitHub App token; see [Requirements](#requirements).                                                                     | No       | `${{ github.token }}`                            |
-| `paths`             | Newline-separated paths to JaCoCo XML reports. Supports wildcard glob patterns. Defaults to `**/jacoco.xml`; empty values fall back to the default at runtime.                                                                | No       | `**/jacoco.xml`                                  |
-| `exclude-paths`     | Newline-separated paths to exclude from coverage analysis. Supports glob patterns.                                                                                                                                             | No       | `''`                                             |
-| `global-thresholds` | Global thresholds in `overall*changed-files-average` format.                                                                                                                                        | No       | `0.0*0.0`                                        |
-| `global-overall-scope` | Controls which reports contribute to the global overall number when `report-groups` is configured. `all` (default): every report found by `paths` is included, even ungrouped ones. `groups-only`: only grouped reports count. | No | `all` |
-| `report-thresholds-default` | Default thresholds for reports/groups when a group omits a threshold field. Format: `overall*changed-files-average*per-changed-file` (e.g. `75*60*0`). Field-level fallback chain: per-group → this default → 0.0.        | No       | `0.0*0.0*0.0`                                    |
-| `title`             | Title for the coverage report comment added to the Pull Request.                                                                                                                                                               | No       | `JaCoCo Coverage Report`                         |
-| `pr-number`         | Number of the pull request. If not provided, the action will attempt to determine the PR number from the GitHub context.                                                                                                       | No       | `''`                                             |
-| `metric`            | Coverage metric to use (`instruction`, `line`, `branch`, `complexity`, `method`, `class`).                                                                                                                                     | No       | `instruction`                                    |
+| `paths`             | Newline-separated paths to JaCoCo XML reports. Supports wildcard glob patterns. Defaults to `**/jacoco.xml`; an empty value falls back to the default, unless `report-groups` is set. See [docs/inputs/paths.md](docs/inputs/paths.md).                                                           | No       | `**/jacoco.xml`                                  |
+| `exclude-paths`     | Newline-separated paths to exclude from coverage analysis. Supports glob patterns. See [docs/inputs/paths.md](docs/inputs/paths.md).                                                                                                                                             | No       | `''`                                             |
+| `global-thresholds` | Global thresholds in `overall*changed-files-average` format. See [docs/inputs/thresholds.md](docs/inputs/thresholds.md).                                                                                                                                        | No       | `0*0`                                            |
+| `global-overall-scope` | Controls which reports contribute to the global overall number when `report-groups` is configured. `all` (default): every report found by `paths` is included, even ungrouped ones. `groups-only`: only grouped reports count. See [docs/inputs/global-overall-scope.md](docs/inputs/global-overall-scope.md). | No | `all` |
+| `report-thresholds-default` | Default thresholds for reports/groups when a group omits a threshold field. Format: `overall*changed-files-average*per-changed-file` (e.g. `75*60*0`). Field-level fallback chain: per-group → this default → 0.0. See [docs/inputs/thresholds.md](docs/inputs/thresholds.md).        | No       | `0*0*0`                                          |
+| `title`             | Title for the coverage report comment added to the Pull Request. See [docs/inputs/pr-settings.md](docs/inputs/pr-settings.md).                                                                                                                                                               | No       | `JaCoCo Coverage Report`                         |
+| `pr-number`         | Number of the pull request. If not provided, the action will attempt to determine the PR number from the GitHub context. See [docs/inputs/pr-settings.md](docs/inputs/pr-settings.md).                                                                                                       | No       | `''`                                             |
+| `metric`            | Coverage metric to use (`instruction`, `line`, `branch`, `complexity`, `method`, `class`). See [docs/inputs/metric.md](docs/inputs/metric.md).                                                                                                                                                             | No       | `instruction`                                    |
 | `comment-level`     | Comment output level: `none`, `minimal`, `full`, `changed`, `failed`, or `failed-or-changed`. See [docs/inputs/comment-level.md](docs/inputs/comment-level.md).                                                                 | No       | `full`                                           |
 | `report-target`     | Where to write the report: `comment` (PR comment), `summary` (the workflow run's job summary; needs no write permission) or `both`. See [docs/inputs/report-target.md](docs/inputs/report-target.md). | No       | `comment`                                        |
-| `report-groups`     | Named report groups as a YAML list. Each entry: `name` (required), `paths` (required list of globs), `thresholds` (optional `O*A*P`), `baseline-paths` (optional list). See [docs/inputs/report-groups.md](docs/inputs/report-groups.md). | No  | `''`                                      |
-| `skip-unchanged`    | If `true`, reports with no changed files are filtered out from comment rows. With default `evaluate-unchanged=true`, filtered reports can still affect threshold results.                                                        | No       | `false`                                          |
-| `evaluate-unchanged` | Applies only when `skip-unchanged=true`. If `true`, filtered reports can still fail overall thresholds. If `false`, they are excluded from threshold evaluation, except reports read by `fail-unchanged`, which `no-decrease` also checks. | No       | `true`                                           |
+| `report-groups`     | Named report groups as a YAML list. Each entry: `name` (required), `paths` (required list of globs), `thresholds` (optional `overall*changed-files-average*per-changed-file`), `baseline-paths` (optional list). See [docs/inputs/report-groups.md](docs/inputs/report-groups.md). | No  | `''`                                      |
+| `skip-unchanged`    | If `true`, reports with no changed files are filtered out from comment rows. With default `evaluate-unchanged=true`, filtered reports can still affect threshold results. See [docs/inputs/skip-unchanged.md](docs/inputs/skip-unchanged.md).                                                        | No       | `false`                                          |
+| `evaluate-unchanged` | Applies only when `skip-unchanged=true`. If `true`, filtered reports still count toward the overall threshold and `no-decrease`. If `false`, they are excluded from threshold evaluation unless `fail-unchanged` is in `fail-on-threshold`. See [docs/inputs/skip-unchanged.md](docs/inputs/skip-unchanged.md). | No       | `true`                                           |
 | `baseline-paths`    | Paths to baseline coverage reports for comparison. Supports wildcard glob patterns. With `no-decrease` in `fail-on-threshold`, a coverage drop fails the step, see [baseline-paths](docs/inputs/baseline-paths.md).            | No       | `''`                                             |
 | `baseline-sha`      | Full commit SHA (40 or 64 hex characters) the baseline must come from, e.g. `${{ github.event.pull_request.base.sha }}`. Set together with `baseline-metadata-path`. See [Verify the baseline commit](docs/inputs/baseline-paths.md#verify-the-baseline-commit). | No       | `''`                                             |
 | `baseline-metadata-path` | Path (relative to the workspace) to a JSON file `{"sha": "<full sha>"}` written with the baseline reports. Set together with `baseline-sha`. See [Verify the baseline commit](docs/inputs/baseline-paths.md#verify-the-baseline-commit). | No       | `''`                                             |
-| `update-comment`    | If `true`, updates an existing comment instead of creating a new one.                                                                                                                                                          | No       | `true`                                           |
-| `pass-symbol`       | Symbol for passing checks in PR comments (e.g., ✅, **Passed**).                                                                                                                                                               | No       | `✅`                                              |
-| `fail-symbol`       | Symbol for failing checks in PR comments (e.g., ❌, **Failed**).                                                                                                                                                               | No       | `❌`                                              |
-| `fail-on-threshold` | List value (comma- or newline-separated) of thresholds that must pass: `overall`, `changed-files-average`, `per-changed-file`, `fail-unchanged`, `no-decrease`, `changed-lines`. Leave empty to disable.                                        | No       | `overall,changed-files-average,per-changed-file,changed-lines` |
+| `update-comment`    | If `true`, updates an existing comment instead of creating a new one. See [docs/inputs/pr-settings.md](docs/inputs/pr-settings.md).                                                                                                                                                          | No       | `true`                                           |
+| `pass-symbol`       | Symbol for passing checks in PR comments (e.g., ✅, **Passed**). See [docs/inputs/symbols-and-metric.md](docs/inputs/symbols-and-metric.md).                                                                                                                                                               | No       | `✅`                                              |
+| `fail-symbol`       | Symbol for failing checks in PR comments (e.g., ❌, **Failed**). See [docs/inputs/symbols-and-metric.md](docs/inputs/symbols-and-metric.md).                                                                                                                                                               | No       | `❌`                                              |
+| `fail-on-threshold` | List value (comma- or newline-separated) of thresholds that must pass: `overall`, `changed-files-average`, `per-changed-file`, `fail-unchanged`, `no-decrease`, `changed-lines`. Leave empty to disable. See [docs/inputs/thresholds.md](docs/inputs/thresholds.md).                                        | No       | `overall,changed-files-average,per-changed-file,changed-lines` |
 | `max-decrease`      | Largest allowed overall coverage drop against `baseline-paths` when `fail-on-threshold` has `no-decrease`, in percentage points (0 to 100). See [docs/inputs/thresholds.md](docs/inputs/thresholds.md).                        | No       | `0.0`                                            |
 | `changed-lines-threshold` | Minimum coverage, in percent, of the lines the PR adds or modifies, for the whole run. A float from 0 to 100 (inclusive); `0` turns it off. The step fails on it only when `fail-on-threshold` has `changed-lines`. See [docs/inputs/thresholds.md](docs/inputs/thresholds.md#changed-lines-threshold). | No       | `0`                                              |
-| `debug`             | Enables detailed logging. Automatically activated when `RUNNER_DEBUG=1` (GitHub runner debug mode).                                                                                                                             | No       | `false`                                          |
+| `debug`             | Enables detailed logging. Automatically activated when `RUNNER_DEBUG=1` (GitHub runner debug mode). See [docs/inputs/debug.md](docs/inputs/debug.md).                                                                                                                             | No       | `false`                                          |
 | `ca-bundle`         | Path (absolute, or relative to the workspace) to a PEM CA bundle trusted for the action's pip install and all GitHub API calls. Use behind a TLS-intercepting proxy. See [docs/inputs/ca-bundle.md](docs/inputs/ca-bundle.md). | No       | `''`                                             |
 
 ---
@@ -204,28 +181,26 @@ Input values are passed to the action exactly as written: `$VAR`, `$(…)` and b
 
 The following outputs are set by the JaCoCo GitHub Action:
 
-- `coverage-overall`: The overall code coverage percentage. Example: `85.38`
-- `coverage-changed-files`: The code coverage percentage for the changed files. Example: `79.21`
-- `coverage-overall-passed`: A boolean indicating if overall code coverage meets the configured threshold. Example: `True`
-- `coverage-changed-files-passed`: A boolean indicating if changed-files average coverage
-  meets the configured threshold. Example: `True`
-- `coverage-changed-lines`: The code coverage percentage for the lines the pull request adds or modifies. Empty when no
-  changed line is measurable, or when `metric` is `complexity`, `method` or `class`. See
-  [Changed files and changed lines](#changed-files-and-changed-lines). Example: `91.67`
-- `coverage-overall-delta`: The change of the overall coverage against
-  [`baseline-paths`](docs/inputs/baseline-paths.md), in percentage points; negative when coverage dropped.
-  Empty without a baseline, or when no report matched a baseline report. Example: `-0.59`
-- `coverage-changed-files-delta`: The same change for the changed-files coverage; `0.0` when a baseline matched but
-  no report has changed-file coverage now. Example: `1.25`
-- `baseline-verified`: `true` when the baseline matches `baseline-sha` in `baseline-metadata-path`, `false` when it does
-  not (`no-decrease` is then skipped), and empty when verification is not configured. See
-  [Verify the baseline commit](docs/inputs/baseline-paths.md#verify-the-baseline-commit). Example: `true`
-- `reports-coverage`: A JSON string containing the evaluated coverage per report. With `baseline-paths`, a report
-  that matched a baseline report also gets `delta` (percentage points, as in the outputs above). Example:
+| Output | Value |
+|--------|-------|
+| `coverage-overall` | Overall coverage in percent, for example `85.38`. |
+| `coverage-changed-files` | Changed-files coverage in percent, for example `79.21`. |
+| `coverage-overall-passed` | `True` or `False`: overall coverage meets its threshold. |
+| `coverage-changed-files-passed` | `True` or `False`: changed-files coverage meets its threshold. |
+| `coverage-changed-lines` | Changed-lines coverage in percent, for example `91.67`. Empty when no changed line is measurable, or when `metric` is `complexity`, `method` or `class`. See [Changed files and changed lines](#changed-files-and-changed-lines). |
+| `coverage-overall-delta` | Change of overall coverage against [`baseline-paths`](docs/inputs/baseline-paths.md), in percentage points, for example `-0.59`. Empty without a matched baseline. |
+| `coverage-changed-files-delta` | The same change for changed-files coverage, for example `1.25`. `0.0` when a baseline matched but no report has changed-file coverage now. |
+| `baseline-verified` | `true` or `false` against `baseline-sha`, empty when verification is not configured. See [Verify the baseline commit](docs/inputs/baseline-paths.md#verify-the-baseline-commit). |
+| `reports-coverage` | JSON string with the evaluated coverage of each report, keyed by report path. A report that matched a baseline report also gets `delta`. Example below. |
+| `groups-coverage` | JSON string with the same keys for each report group, keyed by group name; set when `report-groups` is defined. A group that matched a baseline group also gets `delta`. |
+
+Example `reports-coverage` value (one report, abridged):
+
   ```json
   {
       "path/to/jacoco.xml": {
           "name": "My Report",
+          "path": "path/to/jacoco.xml",
           "group_name": "Unknown",
           "overall_passed": true,
           "overall_coverage_reached": 85.38,
@@ -248,33 +223,6 @@ The following outputs are set by the JaCoCo GitHub Action:
       }
   }
   ```
-- `groups-coverage`: A JSON string containing the evaluated coverage per report group
-  (populated when `report-groups` is defined). A group with a matched baseline gets `delta` as well. Example:
-  ```json
-  {
-      "backend": {
-          "name": "backend",
-          "group_name": "backend",
-          "overall_passed": true,
-          "overall_coverage_reached": 85.38,
-          "overall_coverage_threshold": 80.0,
-          "overall_coverage": { "missed": 142, "covered": 934 },
-          "avg_changed_files_passed": true,
-          "avg_changed_files_coverage_reached": 79.21,
-          "avg_changed_files_coverage": { "missed": 21, "covered": 80 },
-          "changed_files_passed": { "src/main/java/Foo.java": true },
-          "changed_files_threshold": 70.0,
-          "changed_files_coverage_reached": { "src/main/java/Foo.java": 82.5 },
-          "per_changed_file_threshold": 70.0,
-          "changed_lines": {
-              "coverage_reached": 91.67,
-              "coverage": { "missed": 1, "covered": 11 },
-              "files_coverage_reached": { "src/main/java/Foo.java": 91.67 },
-              "excluded_files": []
-          }
-      }
-  }
-  ```
 
 ---
 
@@ -284,23 +232,25 @@ Pick your scenario and copy its workflow:
 
 | Situation | Example workflow | Key inputs | Docs page |
 |-----------|------------------|------------|-----------|
-| Single-module project | [basic.yml](docs/examples/basic.yml) | `paths`, `global-thresholds`, `fail-on-threshold`, `comment-level` | [Global Coverage Thresholds](docs/inputs/thresholds.md) |
+| Single-module project | [basic.yml](docs/examples/basic.yml) | `paths`, `global-thresholds`, `comment-level` | [Thresholds](docs/inputs/thresholds.md) |
 | Multi-module project with `report-groups` | [report-groups.yml](docs/examples/report-groups.yml) | `report-groups`, `report-thresholds-default`, `global-thresholds` | [Report Groups](docs/inputs/report-groups.md) |
 | Coverage must not drop | [no-decrease.yml](docs/examples/no-decrease.yml) | `baseline-paths`, `baseline-sha`, `baseline-metadata-path`, `fail-on-threshold` | [Baseline Paths](docs/inputs/baseline-paths.md) |
 | Report in the job summary | [job-summary.yml](docs/examples/job-summary.yml) | `report-target` | [Report Target](docs/inputs/report-target.md) |
 | Self-hosted runner behind a proxy | [self-hosted-proxy.yml](docs/examples/self-hosted-proxy.yml) | `ca-bundle` | [Custom CA Bundle](docs/inputs/ca-bundle.md) |
 
-Every input has its own page:
+Input pages, grouped by topic (`token` is described under [Requirements](#requirements)):
 
 - [Paths and Exclude Paths](docs/inputs/paths.md)
-- [Global Coverage Thresholds, Per-file Thresholds, and Fail-on-Threshold](docs/inputs/thresholds.md)
+- [Thresholds](docs/inputs/thresholds.md): `global-thresholds`, `report-thresholds-default`, `fail-on-threshold`,
+  `max-decrease`, `changed-lines-threshold`
 - [Global Overall Scope](docs/inputs/global-overall-scope.md)
 - [Report Groups](docs/inputs/report-groups.md)
 - [Comment Level](docs/inputs/comment-level.md)
 - [Report Target (PR comment, job summary, or both)](docs/inputs/report-target.md)
 - [Skip Unchanged and Evaluate Unchanged](docs/inputs/skip-unchanged.md)
-- [Baseline Paths (Δ coverage and the coverage-must-not-drop gate)](docs/inputs/baseline-paths.md)
-- [Symbols and Metric Type](docs/inputs/symbols-and-metric.md)
+- [Baseline Paths](docs/inputs/baseline-paths.md): `baseline-paths`, `baseline-sha`, `baseline-metadata-path`
+- [Metric](docs/inputs/metric.md): `metric`
+- [Symbols](docs/inputs/symbols-and-metric.md): `pass-symbol`, `fail-symbol`
 - [PR Number, Title, and Update Comment](docs/inputs/pr-settings.md)
 - [Debug Mode](docs/inputs/debug.md)
 - [Custom CA Bundle](docs/inputs/ca-bundle.md)
@@ -319,14 +269,9 @@ GitHub API calls with a certificate error. Point `ca-bundle` at a PEM file that 
     ca-bundle: /etc/ssl/certs/corp-root-ca.pem
 ```
 
-Take the file from the runner image or from trusted content, never from a file a pull request can change: a PR that
-replaces it could make the action send the token over a connection verified against an attacker's CA.
-
-If some traffic bypasses the proxy, the file must also contain the public roots. See
-[docs/inputs/ca-bundle.md](docs/inputs/ca-bundle.md) for the trust rules and a full workflow.
-
-`REQUESTS_CA_BUNDLE` set in the step's `env:` also works as a **legacy fallback** when `ca-bundle` is empty.
-Prefer `ca-bundle`: it applies to pip and the API calls alike, and it overrides `REQUESTS_CA_BUNDLE` when both are set.
+Before you choose the file, read the trust rules and the security note in
+[docs/inputs/ca-bundle.md](docs/inputs/ca-bundle.md). A full workflow is in
+[docs/examples/self-hosted-proxy.yml](docs/examples/self-hosted-proxy.yml).
 
 ---
 
@@ -351,6 +296,12 @@ Prefer `ca-bundle`: it applies to pip and the API calls alike, and it overrides 
   - with `evaluate-unchanged: false`, the action exits cleanly with no comment by design;
   - with `evaluate-unchanged: true` (default), unchanged reports are still evaluated for threshold failures.
 
+### No PR comment on a pull request from a fork
+
+- A pull request from a fork gets a read-only token, so the comment call fails with 403. The threshold check still runs.
+  Set `report-target: summary` to write the report to the job summary, which needs no write permission.
+  See [report-target permissions](docs/inputs/report-target.md#permissions).
+
 ### The log shows `HTTP error occurred: 401`, `403` or `404`
 
 Right after that error, a `Hint:` line names the likely cause:
@@ -362,13 +313,34 @@ Right after that error, a `Hint:` line names the likely cause:
 - **404**: the token can't access the repository or pull request, for example a private repository it can't see.
   On GitHub Enterprise Server, check that `GITHUB_API_URL` points to your server.
 
+### The log shows `Not a pull request event.`
+
+- The action handles only `pull_request` events. Trigger the workflow on `pull_request`; see
+  [Requirements](#requirements).
+
+### The step fails with `Neither python nor python3 is on PATH`
+
+- Add an `actions/setup-python` step with `python-version: '3.11'` before this action. See the
+  [Quick Start](#quick-start).
+
+### The step fails with `Python version is less than 3.11.0`
+
+- The runner's Python is older than 3.11. Pin 3.11 or newer with an `actions/setup-python` step before this action.
+  See the [Quick Start](#quick-start).
+
+### The log shows `CERTIFICATE_VERIFY_FAILED`
+
+- The runner sits behind a TLS-intercepting proxy. Set `ca-bundle` to a PEM file with the proxy's root CA.
+  See [Self-hosted runner behind a corporate proxy](#self-hosted-runner-behind-a-corporate-proxy) and
+  [ca-bundle](docs/inputs/ca-bundle.md).
+
 ### The action fails with a threshold error but the comment shows ✅
 
-- Check whether `fail-on-threshold` lists dimensions that differ from the thresholds you set in
-  `global-thresholds` and `report-thresholds-default`.
-  By default, `overall`, `changed-files-average`, `per-changed-file` and `changed-lines` checks are enabled;
-  the per-changed-file check uses report/group thresholds, and the changed-lines check fails only when
-  `changed-lines-threshold` is above `0`.
+- Check which dimensions `fail-on-threshold` lists, and whether the thresholds you set in `global-thresholds` and
+  `report-thresholds-default` are the ones it checks. Its default and value rules are in
+  [thresholds](docs/inputs/thresholds.md#fail-on-threshold).
+- The changed-lines check fails only when `changed-lines-threshold` is above `0`; see
+  [thresholds](docs/inputs/thresholds.md#changed-lines-threshold).
 - When `report-groups` is used, group thresholds are evaluated separately from `global-thresholds`.
 - With `no-decrease` in `fail-on-threshold`, a coverage drop fails the step. The comment shows the drop only in the
   Δ column, and the log names the row that dropped. With `comment-level: failed` or `failed-or-changed`, a row
@@ -382,32 +354,10 @@ Right after that error, a `Hint:` line names the likely cause:
   consumer workflow examples are in
   [baseline-paths](docs/inputs/baseline-paths.md#verified-baseline-producer-and-consumer-workflows).
 
-### `fail-on-threshold` selection looks incorrect
+## Migrating from v2
 
-- Ensure `fail-on-threshold` is configured as a list value (comma- or newline-separated).
-- Example:
-
-  ```yaml
-  fail-on-threshold: 'overall,changed-files-average,per-changed-file,changed-lines'
-  ```
-
-### Migrating from v2
-
-See [docs/v2-v3-migration-guide.md](docs/v2-v3-migration-guide.md) for a full before/after guide
-covering every breaking change.
-
-**Additional changes introduced in v3.x:**
-
-- **`global-overall-scope` defaults to `all`**: when `report-groups` is configured, the action now
-  runs a top-level `paths` scan in addition to per-group scans. Reports found by that scan but not
-  assigned to any group are included in the global overall number (and a warning is logged for each).
-  If this changes your global threshold results unexpectedly, set `global-overall-scope: 'groups-only'`
-  to restore the previous behaviour.
-- **`paths` defaults to `**/jacoco.xml`**: the input was previously optional when `report-groups` was
-  set. It now has a default value. Remove any explicit `paths: ''` overrides — empty paths are
-  allowed and fall back to `**/jacoco.xml` at runtime when no groups are configured.
-- **v3.4.0: inputs are not exported to later steps, no `.venv` is left in the workspace, and the job's
-  `PYTHONPATH` is ignored.** See [section 8 of the migration guide](docs/v2-v3-migration-guide.md#other-caller-visible-changes-in-v340).
+See [docs/v2-v3-migration-guide.md](docs/v2-v3-migration-guide.md) for every breaking change from v2, and for the
+changes that later v3.x releases made to defaults (section 10 of the guide).
 
 ---
 
