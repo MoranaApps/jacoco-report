@@ -280,6 +280,18 @@ The following outputs are set by the JaCoCo GitHub Action:
 
 ### Examples
 
+Pick your scenario and copy its workflow:
+
+| Situation | Example workflow | Key inputs | Docs page |
+|-----------|------------------|------------|-----------|
+| Single-module project | [basic.yml](docs/examples/basic.yml) | `paths`, `global-thresholds`, `fail-on-threshold`, `comment-level` | [Global Coverage Thresholds](docs/inputs/thresholds.md) |
+| Multi-module project with `report-groups` | [report-groups.yml](docs/examples/report-groups.yml) | `report-groups`, `report-thresholds-default`, `global-thresholds` | [Report Groups](docs/inputs/report-groups.md) |
+| Coverage must not drop | [no-decrease.yml](docs/examples/no-decrease.yml) | `baseline-paths`, `baseline-sha`, `baseline-metadata-path`, `fail-on-threshold` | [Baseline Paths](docs/inputs/baseline-paths.md) |
+| Report in the job summary | [job-summary.yml](docs/examples/job-summary.yml) | `report-target` | [Report Target](docs/inputs/report-target.md) |
+| Self-hosted runner behind a proxy | [self-hosted-proxy.yml](docs/examples/self-hosted-proxy.yml) | `ca-bundle` | [Custom CA Bundle](docs/inputs/ca-bundle.md) |
+
+Every input has its own page:
+
 - [Paths and Exclude Paths](docs/inputs/paths.md)
 - [Global Coverage Thresholds, Per-file Thresholds, and Fail-on-Threshold](docs/inputs/thresholds.md)
 - [Global Overall Scope](docs/inputs/global-overall-scope.md)

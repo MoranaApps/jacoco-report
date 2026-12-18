@@ -1,0 +1,93 @@
+# docs/examples/no-decrease.yml
+#
+# Coverage must not drop: each PR is compared with the latest master run that stored a verified baseline.
+#
+# Use when: a pull request must not lower overall coverage compared with master
+# Permissions: contents read, actions read (master artifact), issues write (PR comment), pull-requests read
+# Inputs that matter: `baseline-paths`, `baseline-sha`, `baseline-metadata-path`, `fail-on-threshold` (`no-decrease`)
+# More: ../inputs/baseline-paths.md
+
+name: Coverage must not drop
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [master]
+
+jobs:
+  baseline:
+    # Producer: runs on every master push and stores the reports with the commit SHA they were built from.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Replace with your build. It must write jacoco.xml under each module's target/site/jacoco folder.
+      - name: Run tests
+        run: mvn -B verify
+
+      - name: Write baseline metadata
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          printf '{"sha": "%s"}\n' "$COMMIT_SHA" > baseline-metadata.json
+
+      - name: Upload baseline
+        uses: actions/upload-artifact@v7
+        with:
+          name: jacoco-baseline
+          path: |
+            **/target/site/jacoco/jacoco.xml
+            baseline-metadata.json
+          if-no-files-found: error
+
+  coverage:
+    # Consumer: runs on pull requests and compares them with the latest successful master baseline.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read        # list and download the master artifact
+      issues: write        # post or update the PR comment
+      pull-requests: read  # read the PR's changed files
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      # Replace with your build, the same as in the producer job.
+      - name: Run tests
+        run: mvn -B verify
+
+      # --workflow must name the file this workflow is saved as. The step fails until a master push run
+      # has stored the artifact.
+      - name: Download the latest master baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh run list --branch master --event push --workflow no-decrease.yml --status success \
+            --limit 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$run_id" -n jacoco-baseline -D baseline/master
+
+      - name: Publish JaCoCo Report
+        uses: MoranaApps/jacoco-report@v3
+        with:
+          paths: '**/jacoco.xml'
+          exclude-paths: 'baseline/**'
+          baseline-paths: 'baseline/master/**/jacoco.xml'
+          # The baseline must come from this commit. If it does not, no-decrease is skipped with a warning.
+          baseline-sha: ${{ github.event.pull_request.base.sha }}
+          baseline-metadata-path: baseline/master/baseline-metadata.json
+          # Thresholds stay at their 0 defaults, so only no-decrease can fail the job.
+          fail-on-threshold: 'overall,changed-files-average,per-changed-file,changed-lines,no-decrease'

@@ -1,7 +1,11 @@
 # docs/examples/basic.yml
 #
-# Minimal JaCoCo Report GitHub Action configuration.
-# Use this as a starting point when you have a single-module project.
+# Minimal configuration for a single-module project: one JaCoCo report per pull request.
+#
+# Use when: the project has one build that writes one jacoco.xml file
+# Permissions: contents read (checkout), pull-requests read (changed files), issues write (PR comment)
+# Inputs that matter: `paths`, `global-thresholds`, `fail-on-threshold`, `comment-level`
+# More: ../inputs/thresholds.md
 
 name: Coverage Report
 

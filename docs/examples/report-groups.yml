@@ -1,9 +1,11 @@
 # docs/examples/report-groups.yml
 #
-# Multi-module project using report-groups for per-group thresholds.
-# Each group scans its own set of JaCoCo XML files and is evaluated
-# independently. A global threshold is applied to the aggregated totals
-# as a separate pass.
+# Multi-module project: each report group has its own paths, thresholds and baseline.
+#
+# Use when: modules need different thresholds, or each module needs its own baseline
+# Permissions: contents read (checkout), pull-requests read (changed files), issues write (PR comment)
+# Inputs that matter: `report-groups`, `report-thresholds-default`, `global-thresholds`, `exclude-paths`
+# More: ../inputs/report-groups.md
 
 name: Coverage Report (multi-module)
 

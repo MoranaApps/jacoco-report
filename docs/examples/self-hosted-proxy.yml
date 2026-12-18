@@ -1,0 +1,49 @@
+# docs/examples/self-hosted-proxy.yml
+#
+# Self-hosted runner behind a TLS-intercepting proxy: trusts the corporate root CA for pip and the GitHub API.
+#
+# Use when: the runner's HTTPS traffic is re-signed by a corporate proxy and the action fails with a certificate error
+# Permissions: contents read (checkout), pull-requests read (changed files), issues write (PR comment)
+# Inputs that matter: `ca-bundle` (a path on the runner, from the runner image or trusted content)
+# More: ../inputs/ca-bundle.md
+#
+# A self-hosted runner keeps its host and network between jobs. Run pull requests from outside contributors on it only
+# with ephemeral runners or required approval, and keep the CA file read-only for the job's user.
+
+name: Publish JaCoCo Report (self-hosted runner behind a proxy)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [master]
+
+jobs:
+  coverage:
+    runs-on: self-hosted
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      # ------------------------------------------------------------------
+      # Your build step that produces jacoco.xml goes here.
+      # ------------------------------------------------------------------
+
+      - name: Publish JaCoCo Report
+        uses: MoranaApps/jacoco-report@v3
+        with:
+          # The CA file must come from the runner image or trusted content, never from a file a pull request
+          # can change. A PR that replaces it could make the action send the token to an attacker's CA.
+          # See docs/inputs/ca-bundle.md#security.
+          #
+          # If some traffic bypasses the proxy, this file must also contain the public roots.
+          ca-bundle: /etc/ssl/certs/corp-root-ca.pem
