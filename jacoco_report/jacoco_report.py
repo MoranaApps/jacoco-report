@@ -17,6 +17,7 @@ from jacoco_report.generator.pr_comment_generator import (
 )
 from jacoco_report.model.changed_lines_coverage import changed_lines_passed
 from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
+from jacoco_report.model.reached_thresholds import ReachedThresholds
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.model.report_group import ReportGroup
 from jacoco_report.parser.jacoco_report_parser import JaCoCoReportParser
@@ -33,8 +34,7 @@ PR_COMMENT_MAY_BE_STALE_WARNING = (
 )
 
 
-# The run's result is one record: its outputs, thresholds and Δ are read together by main.py.
-class JaCoCoReport:  # pylint: disable=too-many-instance-attributes
+class JaCoCoReport:
     """
     A class representing the JaCoCo Report.
     A class analyzing the JaCoCo report and generating the comment.
@@ -56,12 +56,7 @@ class JaCoCoReport:  # pylint: disable=too-many-instance-attributes
         self.evaluated_coverage_groups: str = ""
         self.violations: list[str] = []
 
-        self.reached_threshold_overall = True
-        self.reached_threshold_changed_files_average = True
-        self.reached_threshold_per_change_file = True
-        self.reached_threshold_fail_unchanged = True
-        self.reached_threshold_no_decrease = True
-        self.reached_threshold_changed_lines = True
+        self.reached_thresholds: ReachedThresholds = ReachedThresholds()
         self.has_operational_failure = False
 
     @property
@@ -311,7 +306,7 @@ class JaCoCoReport:  # pylint: disable=too-many-instance-attributes
         )
         overall_evaluator.evaluate()
 
-        # Pass/fail evaluation (violations, reached_threshold_*, per-group/report status)
+        # Pass/fail evaluation (violations, reached_thresholds, per-group/report status)
         # must exclude filtered unchanged reports entirely when evaluate_unchanged is False,
         # per docs/inputs/skip-unchanged.md: they must be "completely excluded from evaluation".
         if evaluate_unchanged or not filtered_unchanged_reports:
@@ -603,13 +598,14 @@ class JaCoCoReport:  # pylint: disable=too-many-instance-attributes
         self.evaluated_coverage_groups = json.dumps(groups, indent=4)
 
         self.violations = evaluator.violations
-        self.reached_threshold_overall = evaluator.reached_threshold_overall
-        self.reached_threshold_changed_files_average = evaluator.reached_threshold_changed_files_average
-        self.reached_threshold_per_change_file = evaluator.reached_threshold_per_change_file
-        self.reached_threshold_fail_unchanged = fail_unchanged_passed
+        self.reached_thresholds = ReachedThresholds(
+            overall=evaluator.reached_threshold_overall,
+            changed_files_average=evaluator.reached_threshold_changed_files_average,
+            per_changed_file=evaluator.reached_threshold_per_change_file,
+            fail_unchanged=fail_unchanged_passed,
+        )
 
         # The gate is opt-in: nothing is computed and no violation is added unless no-decrease is selected.
-        self.reached_threshold_no_decrease = True
         if FailOnThresholdEnum.NO_DECREASE in ActionInputs.get_fail_on_threshold():
             if self.baseline_verified is False and baseline.has_baseline_data():
                 logger.info("'no-decrease' skipped: the baseline could not be verified against 'baseline-sha'.")
@@ -618,7 +614,7 @@ class JaCoCoReport:  # pylint: disable=too-many-instance-attributes
                     ActionInputs.get_max_decrease(), unchanged_reports, match_evidence, include_aggregate_rows
                 )
                 self.violations = evaluator.violations + gate_violations
-                self.reached_threshold_no_decrease = not gate_violations
+                self.reached_thresholds.no_decrease = not gate_violations
         self._apply_changed_lines_gate(include_aggregate_rows)
 
     def _apply_changed_lines_gate(self, include_aggregate_rows: bool) -> None:
@@ -630,7 +626,7 @@ class JaCoCoReport:  # pylint: disable=too-many-instance-attributes
         notice and passes. The check is global, so it is skipped when `include_aggregate_rows` is false; the flag
         is reset on every call, so a later run cannot keep an earlier failure.
         """
-        self.reached_threshold_changed_lines = True
+        self.reached_thresholds.changed_lines = True
         threshold = ActionInputs.get_changed_lines_threshold()
         if threshold <= 0 or not include_aggregate_rows:
             return
@@ -640,7 +636,7 @@ class JaCoCoReport:  # pylint: disable=too-many-instance-attributes
                 print_action_notice(f"'changed-lines' gate skipped: metric '{metric}' has no per-line coverage.")
             return
         if changed_lines_passed(self.total_changed_lines_coverage, threshold) is False:
-            self.reached_threshold_changed_lines = False
+            self.reached_thresholds.changed_lines = False
             self.violations = self.violations + [
                 f"Global changed-lines coverage {self.total_changed_lines_coverage} is below the threshold {threshold}."
             ]
@@ -704,9 +700,4 @@ class JaCoCoReport:  # pylint: disable=too-many-instance-attributes
     def _mark_operational_failure(self) -> None:
         """Mark operational failure so action fails regardless of selected threshold list."""
         self.has_operational_failure = True
-        self.reached_threshold_overall = False
-        self.reached_threshold_changed_files_average = False
-        self.reached_threshold_per_change_file = False
-        self.reached_threshold_fail_unchanged = False
-        self.reached_threshold_no_decrease = False
-        self.reached_threshold_changed_lines = False
+        self.reached_thresholds = ReachedThresholds.none_reached()

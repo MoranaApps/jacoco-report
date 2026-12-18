@@ -1,4 +1,5 @@
 import collections
+from dataclasses import replace
 import logging
 import re
 from typing import cast
@@ -13,7 +14,7 @@ from jacoco_report.evaluator.coverage_evaluator import CoverageEvaluator
 from jacoco_report.generator.pr_comment_generator import PRCommentGenerator, SummaryRow
 from jacoco_report.model.counter import Counter
 from jacoco_report.model.coverage import Coverage
-from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
+from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage, ReportThresholds
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.utils.enums import CommentLevelEnum, MetricTypeEnum
 from jacoco_report.utils.github import GitHub
@@ -66,9 +67,9 @@ def _make_evaluated_coverage(
     coverage.avg_changed_files_passed = changed_passed
     coverage.overall_coverage_reached = overall_coverage
     coverage.avg_changed_files_coverage_reached = changed_coverage
-    coverage.overall_coverage_threshold = overall_threshold
-    coverage.changed_files_threshold = changed_threshold
-    coverage.per_changed_file_threshold = changed_threshold
+    coverage.thresholds = ReportThresholds(
+        overall=overall_threshold, changed_files=changed_threshold, per_changed_file=changed_threshold
+    )
     coverage.avg_changed_files_coverage = Counter(0, len(changed_files or {}))
     coverage.changed_files_coverage_reached = changed_files or {}
     coverage.changed_files_passed = {
@@ -206,7 +207,9 @@ def test_generate_changed_files_table_with_baseline(pr_comment_generator, mocker
     pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].changed_files_coverage_reached = {
         "file1.java": 80.0
     }
-    pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].changed_files_threshold = 75.0
+    pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].thresholds = replace(
+        pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].thresholds, changed_files=75.0
+    )
     pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].changed_files_passed = {"file1.java": True}
 
     # Mock the baseline evaluator with some values
@@ -243,7 +246,9 @@ def test_generate_changed_files_table_with_baseline_no_evaluated_report_coverage
     pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].changed_files_coverage_reached = {
         "file1.java": 80.0
     }
-    pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].changed_files_threshold = 75.0
+    pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].thresholds = replace(
+        pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].thresholds, changed_files=75.0
+    )
     pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].changed_files_passed = {"file1.java": True}
 
     # Mock the baseline evaluator with some values
@@ -278,7 +283,9 @@ def test_generate_changed_files_table_with_baseline_no_changed_file(pr_comment_g
     pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].changed_files_coverage_reached = {
         "file1.java": 80.0
     }
-    pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].changed_files_threshold = 75.0
+    pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].thresholds = replace(
+        pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].thresholds, changed_files=75.0
+    )
     pr_comment_generator.evaluator.evaluated_reports_coverage["report1"].changed_files_passed = {"file1.java": True}
 
     # Mock the baseline evaluator with some values
@@ -309,8 +316,7 @@ def test_get_groups_table_without_baseline(pr_comment_generator, mocker: MockerF
     ev = EvaluatedReportCoverage("backend")
     ev.overall_coverage_reached = 85.0
     ev.avg_changed_files_coverage_reached = 80.0
-    ev.overall_coverage_threshold = 75.0
-    ev.changed_files_threshold = 70.0
+    ev.thresholds = ReportThresholds(overall=75.0, changed_files=70.0)
     ev.overall_passed = True
     ev.avg_changed_files_passed = True
     pr_comment_generator.evaluator.evaluated_groups_coverage = {"backend": ev}
@@ -326,8 +332,7 @@ def test_get_groups_table_with_baseline(pr_comment_generator, mocker: MockerFixt
     ev = EvaluatedReportCoverage("backend")
     ev.overall_coverage_reached = 85.0
     ev.avg_changed_files_coverage_reached = 80.0
-    ev.overall_coverage_threshold = 75.0
-    ev.changed_files_threshold = 70.0
+    ev.thresholds = ReportThresholds(overall=75.0, changed_files=70.0)
     ev.overall_passed = True
     ev.avg_changed_files_passed = False
     pr_comment_generator.evaluator.evaluated_groups_coverage = {"backend": ev}
@@ -375,8 +380,7 @@ def test_reports_table_uses_group_thresholds_when_groups_configured(pr_comment_g
     ev = EvaluatedReportCoverage("backend-report")
     ev.overall_coverage_reached = 90.0
     ev.avg_changed_files_coverage_reached = 85.0
-    ev.overall_coverage_threshold = 75.0
-    ev.changed_files_threshold = 70.0
+    ev.thresholds = ReportThresholds(overall=75.0, changed_files=70.0)
     ev.overall_passed = True
     ev.avg_changed_files_passed = True
     pr_comment_generator.evaluator.evaluated_reports_coverage = {"backend-report": ev}
@@ -392,8 +396,7 @@ def test_reports_table_uses_evaluated_thresholds_not_global(pr_comment_generator
     ev = EvaluatedReportCoverage("backend-report")
     ev.overall_coverage_reached = 90.0
     ev.avg_changed_files_coverage_reached = 85.0
-    ev.overall_coverage_threshold = 75.0
-    ev.changed_files_threshold = 70.0
+    ev.thresholds = ReportThresholds(overall=75.0, changed_files=70.0)
     ev.overall_passed = True
     ev.avg_changed_files_passed = True
     pr_comment_generator.evaluator.evaluated_reports_coverage = {"backend-report": ev}
@@ -464,8 +467,7 @@ def test_get_groups_table_baseline_decision_global_only(pr_comment_generator, mo
     ev = EvaluatedReportCoverage("backend")
     ev.overall_coverage_reached = 85.0
     ev.avg_changed_files_coverage_reached = 80.0
-    ev.overall_coverage_threshold = 75.0
-    ev.changed_files_threshold = 70.0
+    ev.thresholds = ReportThresholds(overall=75.0, changed_files=70.0)
     ev.overall_passed = True
     ev.avg_changed_files_passed = True
     pr_comment_generator.evaluator.evaluated_groups_coverage = {"backend": ev}
@@ -504,8 +506,7 @@ def test_get_groups_table_baseline_decision_group_only(pr_comment_generator, moc
     ev = EvaluatedReportCoverage("backend", group_name="backend")
     ev.overall_coverage_reached = 85.0
     ev.avg_changed_files_coverage_reached = 80.0
-    ev.overall_coverage_threshold = 75.0
-    ev.changed_files_threshold = 70.0
+    ev.thresholds = ReportThresholds(overall=75.0, changed_files=70.0)
     ev.overall_passed = True
     ev.avg_changed_files_passed = True
     pr_comment_generator.evaluator.evaluated_groups_coverage = {"backend": ev}
@@ -536,8 +537,7 @@ def test_get_reports_table_baseline_decision_group_only(pr_comment_generator, mo
     ev = EvaluatedReportCoverage("backend-report")
     ev.overall_coverage_reached = 90.0
     ev.avg_changed_files_coverage_reached = 85.0
-    ev.overall_coverage_threshold = 75.0
-    ev.changed_files_threshold = 70.0
+    ev.thresholds = ReportThresholds(overall=75.0, changed_files=70.0)
     ev.overall_passed = True
     ev.avg_changed_files_passed = True
     pr_comment_generator.evaluator.evaluated_reports_coverage = {"backend-report": ev}
@@ -587,8 +587,7 @@ def test_get_groups_table_baseline_decision_no_baseline(pr_comment_generator, mo
     ev = EvaluatedReportCoverage("backend")
     ev.overall_coverage_reached = 85.0
     ev.avg_changed_files_coverage_reached = 80.0
-    ev.overall_coverage_threshold = 75.0
-    ev.changed_files_threshold = 70.0
+    ev.thresholds = ReportThresholds(overall=75.0, changed_files=70.0)
     ev.overall_passed = True
     ev.avg_changed_files_passed = True
     pr_comment_generator.evaluator.evaluated_groups_coverage = {"backend": ev}
@@ -614,8 +613,7 @@ def test_get_groups_table_hides_baseline_when_paths_set_but_no_evaluated_data(
     ev = EvaluatedReportCoverage("backend")
     ev.overall_coverage_reached = 85.0
     ev.avg_changed_files_coverage_reached = 80.0
-    ev.overall_coverage_threshold = 75.0
-    ev.changed_files_threshold = 70.0
+    ev.thresholds = ReportThresholds(overall=75.0, changed_files=70.0)
     ev.overall_passed = True
     ev.avg_changed_files_passed = True
     pr_comment_generator.evaluator.evaluated_groups_coverage = {"backend": ev}
@@ -1366,8 +1364,7 @@ def test_custom_pass_symbol_in_groups_table(pr_comment_generator):
     ec.avg_changed_files_passed = True
     ec.overall_coverage_reached = 85.0
     ec.avg_changed_files_coverage_reached = 85.0
-    ec.overall_coverage_threshold = 70.0
-    ec.changed_files_threshold = 70.0
+    ec.thresholds = ReportThresholds(overall=70.0, changed_files=70.0)
     ec.avg_changed_files_coverage = Counter(0, 0)
     ec.changed_files_coverage_reached = {}
 
@@ -1383,8 +1380,7 @@ def test_custom_fail_symbol_in_groups_table(pr_comment_generator):
     ec.avg_changed_files_passed = False
     ec.overall_coverage_reached = 50.0
     ec.avg_changed_files_coverage_reached = 50.0
-    ec.overall_coverage_threshold = 80.0
-    ec.changed_files_threshold = 80.0
+    ec.thresholds = ReportThresholds(overall=80.0, changed_files=80.0)
     ec.avg_changed_files_coverage = Counter(0, 0)
     ec.changed_files_coverage_reached = {}
 
@@ -1399,9 +1395,7 @@ def test_custom_symbols_in_reports_table(pr_comment_generator):
     erc_pass.avg_changed_files_passed = True
     erc_pass.overall_coverage_reached = 85.0
     erc_pass.avg_changed_files_coverage_reached = 85.0
-    erc_pass.overall_coverage_threshold = 0.0
-    erc_pass.changed_files_threshold = 0.0
-    erc_pass.per_changed_file_threshold = 0.0
+    erc_pass.thresholds = ReportThresholds(overall=0.0, changed_files=0.0, per_changed_file=0.0)
     erc_pass.avg_changed_files_coverage = Counter(0, 0)
     erc_pass.changed_files_coverage_reached = {}
     erc_pass.changed_files_passed = {}
@@ -1411,9 +1405,7 @@ def test_custom_symbols_in_reports_table(pr_comment_generator):
     erc_fail.avg_changed_files_passed = True
     erc_fail.overall_coverage_reached = 40.0
     erc_fail.avg_changed_files_coverage_reached = 0.0
-    erc_fail.overall_coverage_threshold = 80.0
-    erc_fail.changed_files_threshold = 0.0
-    erc_fail.per_changed_file_threshold = 0.0
+    erc_fail.thresholds = ReportThresholds(overall=80.0, changed_files=0.0, per_changed_file=0.0)
     erc_fail.avg_changed_files_coverage = Counter(0, 0)
     erc_fail.changed_files_coverage_reached = {}
     erc_fail.changed_files_passed = {}
@@ -1430,9 +1422,7 @@ def test_custom_symbols_in_changed_files_table(pr_comment_generator):
     erc.avg_changed_files_passed = True
     erc.overall_coverage_reached = 90.0
     erc.avg_changed_files_coverage_reached = 90.0
-    erc.overall_coverage_threshold = 0.0
-    erc.changed_files_threshold = 0.0
-    erc.per_changed_file_threshold = 0.0
+    erc.thresholds = ReportThresholds(overall=0.0, changed_files=0.0, per_changed_file=0.0)
     erc.avg_changed_files_coverage = Counter(0, 10)
     erc.changed_files_coverage_reached = {"src/Foo.java": 90.0}
     erc.changed_files_passed = {"src/Foo.java": True}
@@ -1449,9 +1439,7 @@ def test_custom_fail_symbol_in_changed_files_table(pr_comment_generator):
     erc.avg_changed_files_passed = False
     erc.overall_coverage_reached = 30.0
     erc.avg_changed_files_coverage_reached = 30.0
-    erc.overall_coverage_threshold = 80.0
-    erc.changed_files_threshold = 80.0
-    erc.per_changed_file_threshold = 80.0
+    erc.thresholds = ReportThresholds(overall=80.0, changed_files=80.0, per_changed_file=80.0)
     erc.avg_changed_files_coverage = Counter(7, 3)
     erc.changed_files_coverage_reached = {"src/Bar.java": 30.0}
     erc.changed_files_passed = {"src/Bar.java": False}

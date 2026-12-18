@@ -12,7 +12,7 @@ from pytest_mock import MockerFixture
 from jacoco_report.jacoco_report import JaCoCoReport
 from jacoco_report.model.counter import Counter
 from jacoco_report.model.coverage import Coverage
-from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
+from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage, ReportThresholds
 from jacoco_report.model.file_coverage import FileCoverage
 from jacoco_report.model.pull_request_files import PullRequestFiles
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
@@ -214,11 +214,13 @@ def make_evaluated_report_coverage() -> Callable[..., EvaluatedReportCoverage]:
         erc = EvaluatedReportCoverage(name=name, group_name=group_name)
         erc.overall_passed = overall_passed
         erc.overall_coverage_reached = overall_coverage_reached
-        erc.overall_coverage_threshold = overall_coverage_threshold
+        erc.thresholds = ReportThresholds(
+            overall=overall_coverage_threshold,
+            changed_files=changed_files_threshold,
+            per_changed_file=per_changed_file_threshold,
+        )
         erc.avg_changed_files_passed = avg_changed_files_passed
         erc.avg_changed_files_coverage_reached = avg_changed_files_coverage_reached
-        erc.changed_files_threshold = changed_files_threshold
-        erc.per_changed_file_threshold = per_changed_file_threshold
         erc.changed_files_passed = changed_files_passed if changed_files_passed is not None else {}
         erc.changed_files_coverage_reached = (
             changed_files_coverage_reached if changed_files_coverage_reached is not None else {}

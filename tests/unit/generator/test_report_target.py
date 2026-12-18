@@ -19,7 +19,7 @@ from jacoco_report.generator.pr_comment_generator import (
     all_filtered_summary_body,
 )
 from jacoco_report.model.counter import Counter
-from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
+from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage, ReportThresholds
 from jacoco_report.utils.gh_action import SUMMARY_NOT_SET_WARNING, SUMMARY_WRITE_FAILED_WARNING
 
 GENERATOR_LOGGER = "jacoco_report.generator.pr_comment_generator"
@@ -38,9 +38,7 @@ def _coverage(name, changed_files):
     coverage.avg_changed_files_passed = True
     coverage.overall_coverage_reached = 85.0
     coverage.avg_changed_files_coverage_reached = 80.0
-    coverage.overall_coverage_threshold = 75.0
-    coverage.changed_files_threshold = 70.0
-    coverage.per_changed_file_threshold = 70.0
+    coverage.thresholds = ReportThresholds(overall=75.0, changed_files=70.0, per_changed_file=70.0)
     coverage.avg_changed_files_coverage = Counter(0, len(changed_files))
     coverage.changed_files_coverage_reached = changed_files
     coverage.changed_files_passed = {path: True for path in changed_files}

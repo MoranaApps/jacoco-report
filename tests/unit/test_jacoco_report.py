@@ -2116,9 +2116,9 @@ def test_run_failed_to_retrieve_changed_files(jacoco_report, mocker: MockerFixtu
     jacoco_report.run()
 
     assert "Failed to retrieve changed files from GitHub API." in jacoco_report.violations
-    assert jacoco_report.reached_threshold_overall is False
-    assert jacoco_report.reached_threshold_changed_files_average is False
-    assert jacoco_report.reached_threshold_per_change_file is False
+    assert jacoco_report.reached_thresholds.overall is False
+    assert jacoco_report.reached_thresholds.changed_files_average is False
+    assert jacoco_report.reached_thresholds.per_changed_file is False
 
 
 def test_run_no_jacoco_xml_files(jacoco_report, caplog, mocker: MockerFixture):
@@ -3711,7 +3711,7 @@ def test_no_decrease_gate_not_selected_does_not_read_max_decrease(jacoco_report,
 
     max_decrease.assert_not_called()
     assert _drop_messages(jacoco_report.violations) == []
-    assert jacoco_report.reached_threshold_no_decrease is True
+    assert jacoco_report.reached_thresholds.no_decrease is True
 
 
 def test_no_decrease_drop_is_appended_after_the_threshold_violations(jacoco_report, mocker: MockerFixture):
@@ -3727,7 +3727,7 @@ def test_no_decrease_drop_is_appended_after_the_threshold_violations(jacoco_repo
     assert jacoco_report.violations[0].startswith("Global overall coverage ")
     assert "is below the threshold" in jacoco_report.violations[0]
     assert any(message.startswith(_MODULE_LARGE_DROP) for message in jacoco_report.violations[1:])
-    assert jacoco_report.reached_threshold_no_decrease is False
+    assert jacoco_report.reached_thresholds.no_decrease is False
 
 
 def test_no_decrease_drop_within_max_decrease_passes(jacoco_report, mocker: MockerFixture):
@@ -3742,7 +3742,7 @@ def test_no_decrease_drop_within_max_decrease_passes(jacoco_report, mocker: Mock
     jacoco_report.run()
 
     assert jacoco_report.violations == []
-    assert jacoco_report.reached_threshold_no_decrease is True
+    assert jacoco_report.reached_thresholds.no_decrease is True
 
 
 def test_no_decrease_without_baseline_gives_exactly_the_no_baseline_violation(jacoco_report, mocker: MockerFixture):
@@ -3756,7 +3756,7 @@ def test_no_decrease_without_baseline_gives_exactly_the_no_baseline_violation(ja
     jacoco_report.run()
 
     assert jacoco_report.violations == [_NO_BASELINE_MESSAGE]
-    assert jacoco_report.reached_threshold_no_decrease is False
+    assert jacoco_report.reached_thresholds.no_decrease is False
 
 
 def test_no_decrease_operational_failure_fails_the_gate(jacoco_report, mocker: MockerFixture):
@@ -3765,7 +3765,7 @@ def test_no_decrease_operational_failure_fails_the_gate(jacoco_report, mocker: M
     jacoco_report.run()
 
     assert jacoco_report.has_operational_failure is True
-    assert jacoco_report.reached_threshold_no_decrease is False
+    assert jacoco_report.reached_thresholds.no_decrease is False
 
 
 def test_no_decrease_is_not_evaluated_when_all_reports_are_filtered_without_evaluate_unchanged(
@@ -3787,7 +3787,7 @@ def test_no_decrease_is_not_evaluated_when_all_reports_are_filtered_without_eval
     jacoco_report.run()
 
     assert jacoco_report.violations == []
-    assert jacoco_report.reached_threshold_no_decrease is True
+    assert jacoco_report.reached_thresholds.no_decrease is True
 
 
 def test_no_decrease_is_applied_when_all_reports_are_filtered_and_evaluate_unchanged(
@@ -3808,7 +3808,7 @@ def test_no_decrease_is_applied_when_all_reports_are_filtered_and_evaluate_uncha
 
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_no_decrease is False
+    assert jacoco_report.reached_thresholds.no_decrease is False
     assert any(
         message.startswith("Report 'Module Large Report' overall coverage dropped")
         for message in jacoco_report.violations
@@ -3828,7 +3828,7 @@ def test_no_decrease_with_fail_unchanged_gates_a_filtered_report_that_dropped(ja
     jacoco_report.run()
 
     assert any(message.startswith(_MODULE_LARGE_DROP) for message in jacoco_report.violations)
-    assert jacoco_report.reached_threshold_no_decrease is False
+    assert jacoco_report.reached_thresholds.no_decrease is False
 
 
 def test_no_decrease_without_fail_unchanged_does_not_gate_a_filtered_report(jacoco_report, mocker: MockerFixture):
@@ -3844,7 +3844,7 @@ def test_no_decrease_without_fail_unchanged_does_not_gate_a_filtered_report(jaco
     jacoco_report.run()
 
     assert not any(message.startswith(_MODULE_LARGE_DROP) for message in jacoco_report.violations)
-    assert jacoco_report.reached_threshold_no_decrease is True
+    assert jacoco_report.reached_thresholds.no_decrease is True
 
 
 def test_no_decrease_new_module_pr_with_filtered_baseline_matches_passes(jacoco_report, mocker: MockerFixture):
@@ -3860,7 +3860,7 @@ def test_no_decrease_new_module_pr_with_filtered_baseline_matches_passes(jacoco_
     jacoco_report.run()
 
     assert jacoco_report.violations == []
-    assert jacoco_report.reached_threshold_no_decrease is True
+    assert jacoco_report.reached_thresholds.no_decrease is True
 
 
 def _write_coverage_report(path, name: str, missed: int, covered: int) -> None:
@@ -3902,7 +3902,7 @@ def test_all_filtered_fail_unchanged_gates_report_rows_only(
     jacoco_report.run()
 
     assert jacoco_report.violations == []
-    assert jacoco_report.reached_threshold_no_decrease is True
+    assert jacoco_report.reached_thresholds.no_decrease is True
 
 
 def test_all_filtered_evaluate_unchanged_gates_the_global_row(
@@ -3916,7 +3916,7 @@ def test_all_filtered_evaluate_unchanged_gates_the_global_row(
     jacoco_report.run()
 
     assert any(message.startswith("Global overall coverage dropped") for message in jacoco_report.violations)
-    assert jacoco_report.reached_threshold_no_decrease is False
+    assert jacoco_report.reached_thresholds.no_decrease is False
 
 
 _EXPECTED_SHA = "a" * 40
@@ -3966,7 +3966,7 @@ def test_matching_metadata_verifies_the_baseline_and_the_gate_applies(jacoco_rep
 
     assert jacoco_report.baseline_verified is True
     assert any(message.startswith(_MODULE_LARGE_DROP) for message in jacoco_report.violations)
-    assert jacoco_report.reached_threshold_no_decrease is False
+    assert jacoco_report.reached_thresholds.no_decrease is False
     assert _baseline_warnings(warning) == []
 
 
@@ -3984,7 +3984,7 @@ def test_unverified_baseline_skips_no_decrease_warns_once_and_keeps_the_deltas(
 
     assert jacoco_report.baseline_verified is False
     assert _drop_messages(jacoco_report.violations) == []
-    assert jacoco_report.reached_threshold_no_decrease is True
+    assert jacoco_report.reached_thresholds.no_decrease is True
     assert "'no-decrease' skipped: the baseline could not be verified against 'baseline-sha'." in caplog.text
     assert _baseline_warnings(warning) == [_UNVERIFIED_WARNING.format(path=metadata)]
     assert jacoco_report.total_overall_coverage_delta is not None
@@ -4005,7 +4005,7 @@ def test_unverified_baseline_without_baseline_data_still_fails_no_decrease(
 
     assert jacoco_report.baseline_verified is False
     assert jacoco_report.violations == [_NO_BASELINE_MESSAGE]
-    assert jacoco_report.reached_threshold_no_decrease is False
+    assert jacoco_report.reached_thresholds.no_decrease is False
     assert len(_baseline_warnings(warning)) == 1
 
 
@@ -4039,7 +4039,7 @@ def test_unverified_baseline_skips_no_decrease_on_the_evaluated_all_reports_filt
 
     assert jacoco_report.baseline_verified is False
     assert _drop_messages(jacoco_report.violations) == []
-    assert jacoco_report.reached_threshold_no_decrease is True
+    assert jacoco_report.reached_thresholds.no_decrease is True
 
 
 # changed-lines gate (fail-on-threshold changed-lines, changed-lines-threshold), driven through run()
@@ -4115,7 +4115,7 @@ def _patch_changed_lines_run(
 
 
 def test_changed_lines_gate_is_true_before_any_run(jacoco_report: JaCoCoReport) -> None:
-    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.reached_thresholds.changed_lines is True
 
 
 def test_changed_lines_gate_below_threshold_records_one_violation(
@@ -4126,7 +4126,7 @@ def test_changed_lines_gate_below_threshold_records_one_violation(
 
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_changed_lines is False
+    assert jacoco_report.reached_thresholds.changed_lines is False
     assert jacoco_report.violations == [_CHANGED_LINES_VIOLATION_60]
 
 
@@ -4151,7 +4151,7 @@ def test_changed_lines_gate_below_threshold_for_each_line_metric(
 
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_changed_lines is False
+    assert jacoco_report.reached_thresholds.changed_lines is False
     assert jacoco_report.violations == [f"Global changed-lines coverage {value} is below the threshold 80.0."]
 
 
@@ -4163,7 +4163,7 @@ def test_changed_lines_gate_at_zero_percent_fails(
 
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_changed_lines is False
+    assert jacoco_report.reached_thresholds.changed_lines is False
     assert jacoco_report.violations == ["Global changed-lines coverage 0.0 is below the threshold 80.0."]
 
 
@@ -4193,7 +4193,7 @@ def test_changed_lines_gate_compares_the_two_decimal_value_shown(
     jacoco_report.run()
 
     assert jacoco_report.total_changed_lines_coverage == shown
-    assert jacoco_report.reached_threshold_changed_lines is passes
+    assert jacoco_report.reached_thresholds.changed_lines is passes
     assert jacoco_report.violations == (
         [] if passes else [f"Global changed-lines coverage {shown} is below the threshold 80.0."]
     )
@@ -4208,7 +4208,7 @@ def test_changed_lines_gate_at_or_below_value_passes(
 
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.reached_thresholds.changed_lines is True
     assert jacoco_report.violations == []
 
 
@@ -4223,7 +4223,7 @@ def test_changed_lines_gate_threshold_zero_never_fails_and_adds_no_message(
 
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.reached_thresholds.changed_lines is True
     assert jacoco_report.violations == []
     notice.assert_not_called()
 
@@ -4238,7 +4238,7 @@ def test_changed_lines_gate_with_no_measurable_changed_line_passes(
 
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.reached_thresholds.changed_lines is True
     assert jacoco_report.violations == []
 
 
@@ -4251,7 +4251,7 @@ def test_changed_lines_gate_unsupported_metric_is_skipped_with_one_notice(
 
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.reached_thresholds.changed_lines is True
     assert jacoco_report.violations == []
     notice.assert_called_once_with("'changed-lines' gate skipped: metric 'complexity' has no per-line coverage.")
 
@@ -4265,7 +4265,7 @@ def test_changed_lines_gate_not_selected_still_records_violation(
 
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_changed_lines is False
+    assert jacoco_report.reached_thresholds.changed_lines is False
     assert jacoco_report.violations == [_CHANGED_LINES_VIOLATION_60]
 
 
@@ -4278,7 +4278,7 @@ def test_changed_lines_gate_unsupported_metric_not_selected_prints_no_notice(
 
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.reached_thresholds.changed_lines is True
     assert jacoco_report.violations == []
     notice.assert_not_called()
 
@@ -4306,12 +4306,12 @@ def test_changed_lines_gate_recovers_on_a_later_run_call(
     _changed_lines_report(tmp_path, monkeypatch)
     _patch_changed_lines_run(mocker, fail_on_threshold=[FailOnThresholdEnum.CHANGED_LINES])
     jacoco_report.run()
-    assert jacoco_report.reached_threshold_changed_lines is False
+    assert jacoco_report.reached_thresholds.changed_lines is False
 
     _write_changed_lines_report(tmp_path / "report" / "jacoco.xml", _LINES_90)
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.reached_thresholds.changed_lines is True
     assert jacoco_report.violations == []
 
 
@@ -4331,7 +4331,7 @@ def test_changed_lines_gate_is_skipped_without_aggregate_rows(
 
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.reached_thresholds.changed_lines is True
     assert jacoco_report.violations == []
 
     _patch_changed_lines_run(
@@ -4340,7 +4340,7 @@ def test_changed_lines_gate_is_skipped_without_aggregate_rows(
 
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_changed_lines is False
+    assert jacoco_report.reached_thresholds.changed_lines is False
     assert jacoco_report.violations == [_CHANGED_LINES_VIOLATION_60]
 
 
@@ -4353,7 +4353,7 @@ def test_operational_failure_resets_changed_lines_gate(
     jacoco_report.run()
 
     assert jacoco_report.has_operational_failure is True
-    assert jacoco_report.reached_threshold_changed_lines is False
+    assert jacoco_report.reached_thresholds.changed_lines is False
 
 
 def test_all_filtered_path_does_not_gate_changed_lines_of_unchanged_reports(
@@ -4371,7 +4371,7 @@ def test_all_filtered_path_does_not_gate_changed_lines_of_unchanged_reports(
 
     jacoco_report.run()
 
-    assert jacoco_report.reached_threshold_changed_lines is True
+    assert jacoco_report.reached_thresholds.changed_lines is True
     assert jacoco_report.violations == []
 
 
@@ -4388,4 +4388,4 @@ def test_comment_row_status_agrees_with_the_gate_flag(
     body = add_comment.call_args[0][1]
     row = next(line for line in body.splitlines() if line.startswith("| **Changed Lines**"))
     status = row.split("|")[-2].strip()
-    assert (status == "✅") is jacoco_report.reached_threshold_changed_lines
+    assert (status == "✅") is jacoco_report.reached_thresholds.changed_lines

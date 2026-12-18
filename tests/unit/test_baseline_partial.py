@@ -22,7 +22,7 @@ from jacoco_report.evaluator.coverage_evaluator import CoverageEvaluator
 from jacoco_report.generator.pr_comment_generator import PRCommentGenerator
 from jacoco_report.jacoco_report import JaCoCoReport
 from jacoco_report.model.counter import Counter
-from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
+from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage, ReportThresholds
 from jacoco_report.model.report_group import ReportGroup
 from jacoco_report.utils.enums import CommentLevelEnum
 from tests.conftest import pr_files
@@ -55,9 +55,7 @@ def _make_erc(
     erc.avg_changed_files_coverage = Counter(changed_counter[0], changed_counter[1])
     erc.overall_passed = True
     erc.avg_changed_files_passed = True
-    erc.overall_coverage_threshold = 0.0
-    erc.changed_files_threshold = 0.0
-    erc.per_changed_file_threshold = 0.0
+    erc.thresholds = ReportThresholds(overall=0.0, changed_files=0.0, per_changed_file=0.0)
     erc.changed_files_coverage_reached = changed_files or {}
     erc.changed_files_passed = {k: True for k in (changed_files or {})}
     return erc
@@ -75,9 +73,7 @@ def _make_group_erc(
     erc.avg_changed_files_coverage = Counter(0, 0)
     erc.overall_passed = True
     erc.avg_changed_files_passed = True
-    erc.overall_coverage_threshold = 0.0
-    erc.changed_files_threshold = 0.0
-    erc.per_changed_file_threshold = 0.0
+    erc.thresholds = ReportThresholds(overall=0.0, changed_files=0.0, per_changed_file=0.0)
     return erc
 
 

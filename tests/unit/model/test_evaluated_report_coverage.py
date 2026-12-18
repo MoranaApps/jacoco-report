@@ -1,6 +1,6 @@
 from jacoco_report.model.changed_lines_coverage import ChangedLinesCoverage
 from jacoco_report.model.counter import Counter
-from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
+from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage, ReportThresholds
 
 
 def _with_changed_lines() -> EvaluatedReportCoverage:
@@ -32,3 +32,27 @@ def test_to_dict_includes_changed_lines():
         "files_coverage_reached": {"A.java": 75.0},
         "excluded_files": ["B.java"],
     }
+
+
+def test_thresholds_default_to_zero():
+    assert EvaluatedReportCoverage().thresholds == ReportThresholds(
+        overall=0.0, changed_files=0.0, per_changed_file=0.0
+    )
+
+
+def test_to_dict_reports_thresholds_under_the_existing_keys():
+    evaluated = EvaluatedReportCoverage()
+    evaluated.thresholds = ReportThresholds(overall=75.0, changed_files=70.0, per_changed_file=60.0)
+
+    data = evaluated.to_dict()
+
+    assert data["overall_coverage_threshold"] == 75.0
+    assert data["changed_files_threshold"] == 70.0
+    assert data["per_changed_file_threshold"] == 60.0
+
+
+def test_clone_copies_thresholds():
+    original = EvaluatedReportCoverage()
+    original.thresholds = ReportThresholds(overall=75.0, changed_files=70.0, per_changed_file=60.0)
+
+    assert original.clone().thresholds == original.thresholds
