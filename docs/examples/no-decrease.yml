@@ -1,6 +1,6 @@
 # docs/examples/no-decrease.yml
 #
-# Coverage must not drop: each PR is compared with the latest master run that stored a verified baseline.
+# Coverage must not drop: each PR is compared with the baseline that master stored for the PR's base commit.
 #
 # Use when: a pull request must not lower overall coverage compared with master
 # Permissions: contents read, actions read (master artifact), issues write (PR comment), pull-requests read
@@ -48,7 +48,7 @@ jobs:
           if-no-files-found: error
 
   coverage:
-    # Consumer: runs on pull requests and compares them with the latest successful master baseline.
+    # Consumer: runs on pull requests and compares them with the baseline of the PR's base commit.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -70,14 +70,20 @@ jobs:
       - name: Run tests
         run: mvn -B verify
 
-      # --workflow must name the file this workflow is saved as. The step fails until a master push run
-      # has stored the artifact.
-      - name: Download the latest master baseline
+      # --workflow must name the file this workflow is saved as. --commit picks the master run of the PR's base
+      # commit, not just the latest one. The step fails when that run has not finished successfully yet, so
+      # no-decrease is never skipped for a baseline from another commit; re-run the job once the run is done.
+      - name: Download the baseline of the base commit
         env:
           GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          run_id=$(gh run list --branch master --event push --workflow no-decrease.yml --status success \
-            --limit 1 --json databaseId -q '.[0].databaseId')
+          run_id=$(gh run list --branch master --event push --workflow no-decrease.yml --commit "$BASE_SHA" \
+            --status success --limit 1 --json databaseId -q '.[0].databaseId // empty')
+          if [ -z "$run_id" ]; then
+            echo "::error::No successful master run of commit $BASE_SHA stored a baseline yet."
+            exit 1
+          fi
           gh run download "$run_id" -n jacoco-baseline -D baseline/master
 
       - name: Publish JaCoCo Report

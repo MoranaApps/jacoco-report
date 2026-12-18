@@ -125,6 +125,20 @@ def test_example_uses_only_inputs_the_action_accepts(example, monkeypatch, caplo
     assert example_errors(example, monkeypatch, caplog) == []
 
 
+def test_a_downloaded_baseline_is_the_run_of_the_base_commit():
+    """`gh run list` without `--commit` takes the latest master run, which may be another commit than the PR's base:
+    `baseline-sha` then does not match and `no-decrease` is skipped, so a coverage drop passes."""
+    offenders = [
+        path.name
+        for path in EXAMPLES
+        for job in yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].values()
+        for step in job.get("steps", [])
+        if "gh run list" in step.get("run", "") and "--commit" not in step["run"]
+    ]
+
+    assert not offenders, f"gh run list in these examples does not filter by --commit: {', '.join(offenders)}"
+
+
 def test_readme_links_every_example():
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
 

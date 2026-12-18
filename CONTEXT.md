@@ -752,7 +752,8 @@ service is needed.
   `ActionInputs.validate_inputs`. An expression in a `with:` value must be a key of `EXPRESSION_VALUES` in that
   test; any other fails it until it gets a value that passes validation. The `ca-bundle` file check is stubbed (the
   file is on the runner image), so its value is not validated. The test also fails for an example the README does
-  not link.
+  not link, and for a `gh run list` in an example without `--commit`: the latest master run may not be the PR's base
+  commit, and `no-decrease` is then skipped, so a coverage drop would pass.
 - `docs/v2-v3-migration-guide.md` — breaking changes v2 → v3, and the v3.4.0 caller-visible changes (section 8)
 - `DEVELOPER.md` — local dev setup, running scripts/tests/lint, releasing
 - `.github/copilot-instructions.md` — project-specific additions for Copilot, on top of `AGENTS.md`
