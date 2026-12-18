@@ -3,7 +3,7 @@ from pytest_mock import MockerFixture
 
 from jacoco_report.evaluator.coverage_evaluator import CoverageEvaluator
 from jacoco_report.generator.pr_comment_generator import PRCommentGenerator
-from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
+from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage, ReportThresholds
 
 # A name, and the code span it renders as: the fence is one backtick longer than the name's longest backtick run.
 _NAME_SPANS = [
@@ -28,8 +28,7 @@ def _row(name: str) -> EvaluatedReportCoverage:
     ev = EvaluatedReportCoverage(name)
     ev.overall_coverage_reached = 85.0
     ev.avg_changed_files_coverage_reached = 80.0
-    ev.overall_coverage_threshold = 75.0
-    ev.changed_files_threshold = 70.0
+    ev.thresholds = ReportThresholds(overall=75.0, changed_files=70.0)
     ev.overall_passed = True
     ev.avg_changed_files_passed = True
     return ev

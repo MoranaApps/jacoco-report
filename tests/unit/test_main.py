@@ -55,10 +55,10 @@ def test_run_fail_overall_level(mocker: MockerFixture):
     mock_jr.evaluated_coverage_reports = "Report Coverage"
     mock_jr.evaluated_coverage_groups = "Group Coverage"
     mock_jr.violations = ["Violation 1"]
-    mock_jr.reached_threshold_overall = False
-    mock_jr.reached_threshold_changed_files_average = True
-    mock_jr.reached_threshold_per_change_file = True
-    mock_jr.reached_threshold_fail_unchanged = True
+    mock_jr.reached_thresholds.overall = False
+    mock_jr.reached_thresholds.changed_files_average = True
+    mock_jr.reached_thresholds.per_changed_file = True
+    mock_jr.reached_thresholds.fail_unchanged = True
     mock_jr.has_operational_failure = False
 
     # Run the main function
@@ -91,10 +91,10 @@ def test_run_fail_changed_files_average_level(mocker: MockerFixture):
     mock_jr.evaluated_coverage_reports = "Report Coverage"
     mock_jr.evaluated_coverage_groups = "Group Coverage"
     mock_jr.violations = ["Violation 1"]
-    mock_jr.reached_threshold_overall = True
-    mock_jr.reached_threshold_changed_files_average = False
-    mock_jr.reached_threshold_per_change_file = True
-    mock_jr.reached_threshold_fail_unchanged = True
+    mock_jr.reached_thresholds.overall = True
+    mock_jr.reached_thresholds.changed_files_average = False
+    mock_jr.reached_thresholds.per_changed_file = True
+    mock_jr.reached_thresholds.fail_unchanged = True
     mock_jr.has_operational_failure = False
 
     # Run the main function
@@ -127,10 +127,10 @@ def test_run_fail_per_changed_file_level(mocker: MockerFixture):
     mock_jr.evaluated_coverage_reports = "Report Coverage"
     mock_jr.evaluated_coverage_groups = "Group Coverage"
     mock_jr.violations = ["Violation 1"]
-    mock_jr.reached_threshold_overall = True
-    mock_jr.reached_threshold_changed_files_average = True
-    mock_jr.reached_threshold_per_change_file = False
-    mock_jr.reached_threshold_fail_unchanged = True
+    mock_jr.reached_thresholds.overall = True
+    mock_jr.reached_thresholds.changed_files_average = True
+    mock_jr.reached_thresholds.per_changed_file = False
+    mock_jr.reached_thresholds.fail_unchanged = True
     mock_jr.has_operational_failure = False
 
     # Run the main function
@@ -164,10 +164,10 @@ def test_run_fail_disabled(mocker: MockerFixture):
     mock_jr.evaluated_coverage_reports = "Report Coverage"
     mock_jr.evaluated_coverage_groups = "Group Coverage"
     mock_jr.violations = ["Violation 1"]
-    mock_jr.reached_threshold_overall = True
-    mock_jr.reached_threshold_changed_files_average = True
-    mock_jr.reached_threshold_per_change_file = True
-    mock_jr.reached_threshold_fail_unchanged = True
+    mock_jr.reached_thresholds.overall = True
+    mock_jr.reached_thresholds.changed_files_average = True
+    mock_jr.reached_thresholds.per_changed_file = True
+    mock_jr.reached_thresholds.fail_unchanged = True
     mock_jr.has_operational_failure = False
 
     # Run the main function
@@ -204,10 +204,10 @@ def test_run_fail_disabled_level(mocker: MockerFixture):
     mock_jr.evaluated_coverage_reports = "Report Coverage"
     mock_jr.evaluated_coverage_groups = "Group Coverage"
     mock_jr.violations = ["Violation 1"]
-    mock_jr.reached_threshold_overall = True
-    mock_jr.reached_threshold_changed_files_average = True
-    mock_jr.reached_threshold_per_change_file = False
-    mock_jr.reached_threshold_fail_unchanged = True
+    mock_jr.reached_thresholds.overall = True
+    mock_jr.reached_thresholds.changed_files_average = True
+    mock_jr.reached_thresholds.per_changed_file = False
+    mock_jr.reached_thresholds.fail_unchanged = True
     mock_jr.has_operational_failure = False
 
     # Run the main function
@@ -242,10 +242,10 @@ def test_run_operational_violation_fails_even_with_fail_unchanged_only(mocker: M
     mock_jr.evaluated_coverage_reports = "{}"
     mock_jr.evaluated_coverage_groups = "{}"
     mock_jr.violations = ["Failed to retrieve changed files from GitHub API."]
-    mock_jr.reached_threshold_overall = True
-    mock_jr.reached_threshold_changed_files_average = True
-    mock_jr.reached_threshold_per_change_file = True
-    mock_jr.reached_threshold_fail_unchanged = True
+    mock_jr.reached_thresholds.overall = True
+    mock_jr.reached_thresholds.changed_files_average = True
+    mock_jr.reached_thresholds.per_changed_file = True
+    mock_jr.reached_thresholds.fail_unchanged = True
     mock_jr.has_operational_failure = True
 
     run()
@@ -309,10 +309,10 @@ def test_main_sets_coverage_changed_files_passed_false_when_failing(mocker: Mock
     mock_jr.evaluated_coverage_reports = "{}"
     mock_jr.evaluated_coverage_groups = "{}"
     mock_jr.violations = ["Changed files coverage below threshold."]
-    mock_jr.reached_threshold_overall = True
-    mock_jr.reached_threshold_changed_files_average = False
-    mock_jr.reached_threshold_per_change_file = True
-    mock_jr.reached_threshold_fail_unchanged = True
+    mock_jr.reached_thresholds.overall = True
+    mock_jr.reached_thresholds.changed_files_average = False
+    mock_jr.reached_thresholds.per_changed_file = True
+    mock_jr.reached_thresholds.fail_unchanged = True
     mock_jr.has_operational_failure = False
 
     run()
@@ -368,10 +368,10 @@ def _patch_no_decrease_run(mocker: MockerFixture, fail_on_threshold: list[str]) 
     mock_jr.total_changed_files_coverage = 75.0
     mock_jr.evaluated_coverage_reports = "{}"
     mock_jr.evaluated_coverage_groups = "{}"
-    mock_jr.reached_threshold_overall = True
-    mock_jr.reached_threshold_changed_files_average = True
-    mock_jr.reached_threshold_per_change_file = True
-    mock_jr.reached_threshold_fail_unchanged = True
+    mock_jr.reached_thresholds.overall = True
+    mock_jr.reached_thresholds.changed_files_average = True
+    mock_jr.reached_thresholds.per_changed_file = True
+    mock_jr.reached_thresholds.fail_unchanged = True
     mock_jr.has_operational_failure = False
     return mock_jr, mock_set_action_failed
 
@@ -379,7 +379,7 @@ def _patch_no_decrease_run(mocker: MockerFixture, fail_on_threshold: list[str]) 
 def test_run_no_decrease_selected_fails_when_the_gate_is_not_reached(mocker: MockerFixture):
     mock_jr, mock_set_action_failed = _patch_no_decrease_run(mocker, [FailOnThresholdEnum.NO_DECREASE])
     mock_jr.violations = ["Global overall coverage dropped from 80.0 to 70.0."]
-    mock_jr.reached_threshold_no_decrease = False
+    mock_jr.reached_thresholds.no_decrease = False
 
     run()
 
@@ -391,7 +391,7 @@ def test_run_no_decrease_selected_fails_when_the_gate_is_not_reached(mocker: Moc
 def test_run_no_decrease_not_selected_does_not_fail_on_its_flag(mocker: MockerFixture):
     mock_jr, mock_set_action_failed = _patch_no_decrease_run(mocker, [FailOnThresholdEnum.OVERALL])
     mock_jr.violations = ["Global overall coverage dropped from 80.0 to 70.0."]
-    mock_jr.reached_threshold_no_decrease = False
+    mock_jr.reached_thresholds.no_decrease = False
 
     run()
 
@@ -433,12 +433,12 @@ def _run_with_changed_lines_gate(mocker: MockerFixture, *, reached: bool, fail_o
     mock_set_action_failed = mocker.patch("main.set_action_failed")
     mock_jr.violations = ["Global changed-lines coverage 60.0 is below the threshold 80.0."]
     mock_jr.has_operational_failure = False
-    mock_jr.reached_threshold_overall = True
-    mock_jr.reached_threshold_changed_files_average = True
-    mock_jr.reached_threshold_per_change_file = True
-    mock_jr.reached_threshold_fail_unchanged = True
-    mock_jr.reached_threshold_no_decrease = True
-    mock_jr.reached_threshold_changed_lines = reached
+    mock_jr.reached_thresholds.overall = True
+    mock_jr.reached_thresholds.changed_files_average = True
+    mock_jr.reached_thresholds.per_changed_file = True
+    mock_jr.reached_thresholds.fail_unchanged = True
+    mock_jr.reached_thresholds.no_decrease = True
+    mock_jr.reached_thresholds.changed_lines = reached
 
     run()
 

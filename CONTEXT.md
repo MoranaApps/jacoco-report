@@ -109,8 +109,9 @@ and pass/fail are written back via `GITHUB_OUTPUT` and the process exit code.
 - `ReportGroup` — a named set of path globs with optional per-group thresholds
   (`overall*changed*per-file`) and optional `baseline_paths`; a field falls back to
   `report-thresholds-default`, never to `global-thresholds`.
-- `EvaluatedReportCoverage` — a report or group after threshold evaluation: reached %, threshold,
-  pass/fail, per-changed-file pass map, `changed_lines: ChangedLinesCoverage`.
+- `EvaluatedReportCoverage` — a report or group after threshold evaluation: reached %, `thresholds: ReportThresholds`
+  (frozen: `overall`, `changed_files`, `per_changed_file`, in %), pass/fail, per-changed-file pass map,
+  `changed_lines: ChangedLinesCoverage`.
 - `ChangedLinesCoverage` (`model/changed_lines_coverage.py`) — changed-lines coverage of a report, a group or the run:
   `counter` (summed `Counter`), `files` (key → % for measurable files only), `excluded` (keys left out),
   `uncovered` (key → `UncoveredLines(path, ranges)`: the PR file name and the uncovered ranges; frozen; `add_uncovered`;
@@ -176,8 +177,7 @@ service is needed.
   from `_threshold_range_errors`. `changed-lines-threshold` is read right after `max-decrease` in `validate_inputs()`.
 - Pylint suppressions come in two forms only, each with a comment giving the reason: a global entry in `.pylintrc`'s
   `[MESSAGES CONTROL]` for a rule disabled by design project-wide, or a class-level `# pylint: disable=<message>` for a
-  single by-design exception: `ActionInputs` → `too-many-public-methods` (one getter/validator per input);
-  `JaCoCoReport` and `EvaluatedReportCoverage` → `too-many-instance-attributes` (see the attribute-limit bullet).
+  single by-design exception: `ActionInputs` → `too-many-public-methods` (one getter/validator per input).
 - `too-many-arguments` is not suppressed (`max-args=8`; pylint doesn't count `self`). Values that travel together go
   in a frozen dataclass instead of separate parameters, e.g. `SummaryRow` (`reached`, `passed`, `threshold`), one row
   of the global summary table in `pr_comment_generator.py` (#271).
@@ -254,7 +254,7 @@ service is needed.
   - The `no-decrease` gate is `BaselineComparison.no_decrease_violations(max_decrease, unchanged_reports,
     match_evidence)`, called from `_apply_results` only when `no-decrease` is selected: `set_action_failed` prints violations as `::notice::` even when nothing
     fails, so always computing it would add messages for existing callers. It then sets
-    `reached_threshold_no_decrease` and `self.violations = evaluator.violations + gate violations` (a new list; the
+    `reached_thresholds.no_decrease` and `self.violations = evaluator.violations + gate violations` (a new list; the
     evaluator's is not mutated). Order: global, groups, reports of the results evaluator, then `unchanged_reports`.
     With `baseline_verified is False` and baseline data, `_apply_results` skips the gate (INFO log), so the step passes
     (see Baseline verification).
@@ -310,9 +310,10 @@ service is needed.
   - One SHA and one metadata file cover the top-level and every group `baseline-paths`.
   - Reason (ticket #290): a baseline from another commit must not fail or pass a PR for reasons outside it, so it warns
     instead.
-- A new `fail-on-threshold` value needs a `FailOnThresholdEnum` member, a `reached_threshold_*` flag on `JaCoCoReport`
-  set in `_apply_results` and reset to False in `_mark_operational_failure`, and an entry in `main.py`'s
-  `threshold_checks`.
+- A new `fail-on-threshold` value needs a `FailOnThresholdEnum` member, a bool field on `ReachedThresholds`
+  (`model/reached_thresholds.py`, default `True`; `none_reached()` covers every field, so it needs no edit), a line
+  that sets it in `JaCoCoReport._apply_results` (or its gate helper), and an entry in `main.py`'s `threshold_checks`
+  (`jr.reached_thresholds.<field>`).
 - A gate's violation is recorded whenever its threshold is on; `fail-on-threshold` only decides whether `main.py`
   fails the step. The changed-lines gate (`_apply_changed_lines_gate`, end of `_apply_results`) also prints one
   `::notice::` when its metric has no per-line coverage and `changed-lines` is selected. It is a global row, so it
@@ -321,17 +322,18 @@ service is needed.
   80.0% and passes a threshold of 80.
 - `run()` sits at the `too-many-locals` limit (`max-locals=20`, enabled; `self` counts): a new local there trips it,
   so new logic goes in a helper.
-- `CoverageEvaluator` sits at the `too-many-instance-attributes` limit (`max-attributes=15`): a new attribute trips
-  it. `JaCoCoReport` and `EvaluatedReportCoverage` carry a class-level `# pylint: disable=too-many-instance-attributes`
-  with a reason comment: each is one record read together. Grouping the six `reached_threshold_*` flags was the
-  alternative (a larger refactor touching `main.py` and many tests). `JaCoCoReport`'s changed-lines value is one
-  attribute, `total_changed_lines_coverage: Optional[float]`. `JaCoCoReport`'s Δ is one attribute,
-  `total_coverage_delta: Optional[CoverageDelta]`;
-  `total_overall_coverage_delta`/`total_changed_files_coverage_delta` are read-only properties over it (tests read
-  them). Its other slot is `baseline_verified`.
-  Its public result attributes are read by `PRCommentGenerator` and set directly by tests (`report_group_order`
-  included), so keep them plain attributes. A group's threshold fallback (group field → `report-thresholds-default`)
-  lives only in `_group_thresholds(group)`, used by `evaluate_group` and `_set_thresholds`.
+- Attribute limit (`max-attributes=15`, `.pylintrc`): `CoverageEvaluator` is at the limit, so a new attribute trips it.
+  `JaCoCoReport` (12) and `EvaluatedReportCoverage` (14) fit with no suppression. Related state goes in a grouped
+  object, not a new top-level attribute: `reached_thresholds: ReachedThresholds`, `thresholds: ReportThresholds`,
+  `total_coverage_delta: Optional[CoverageDelta]`, `changed_lines: ChangedLinesCoverage`. A new attribute that would
+  trip the limit is grouped the same way, never suppressed.
+- `JaCoCoReport`'s changed-lines value is one attribute, `total_changed_lines_coverage: Optional[float]`. Its Δ is one
+  attribute, `total_coverage_delta: Optional[CoverageDelta]`; `total_overall_coverage_delta`/
+  `total_changed_files_coverage_delta` are read-only properties over it (tests read them). Its other slot is
+  `baseline_verified`.
+- `JaCoCoReport`'s public result attributes are read by `PRCommentGenerator` and set directly by tests
+  (`report_group_order` included), so keep them plain attributes. A group's threshold fallback (group field →
+  `report-thresholds-default`) lives only in `_group_thresholds(group)`, used by `evaluate_group` and `_set_thresholds`.
 
 ## Key decisions
 

@@ -2,12 +2,29 @@
 A module that contains the EvaluatedCoverage class.
 """
 
+from dataclasses import dataclass
+
 from jacoco_report.model.changed_lines_coverage import ChangedLinesCoverage
 from jacoco_report.model.counter import Counter
 
 
-# One record per report or group: summary, per-file and changed-lines data are read together.
-class EvaluatedReportCoverage:  # pylint: disable=too-many-instance-attributes
+@dataclass(frozen=True)
+class ReportThresholds:
+    """
+    The coverage thresholds in % that one report or group was evaluated against.
+
+    Attributes:
+        overall (float): The overall coverage threshold.
+        changed_files (float): The average changed-files coverage threshold.
+        per_changed_file (float): The threshold each changed file was checked against.
+    """
+
+    overall: float = 0.0
+    changed_files: float = 0.0
+    per_changed_file: float = 0.0
+
+
+class EvaluatedReportCoverage:
     """
     A class that represents an evaluated coverage of one report file or report group.
     """
@@ -21,7 +38,7 @@ class EvaluatedReportCoverage:  # pylint: disable=too-many-instance-attributes
         # summary data
         self.overall_passed: bool = True
         self.overall_coverage_reached: float = 0.0
-        self.overall_coverage_threshold: float = 0.0
+        self.thresholds: ReportThresholds = ReportThresholds()
         self.overall_coverage: Counter = Counter(0, 0)  # to keep information about coverage weight
 
         self.avg_changed_files_passed: bool = True
@@ -30,10 +47,7 @@ class EvaluatedReportCoverage:  # pylint: disable=too-many-instance-attributes
 
         # per each changed file data
         self.changed_files_passed: dict[str, bool] = {}
-        self.changed_files_threshold: float = 0.0
         self.changed_files_coverage_reached: dict[str, float] = {}
-
-        self.per_changed_file_threshold: float = 0.0
 
         # Flag: True if original report had changed files but all were filtered due to zero metric weight
         self.had_changed_files_before_filtering: bool = False
@@ -49,7 +63,7 @@ class EvaluatedReportCoverage:  # pylint: disable=too-many-instance-attributes
             "group_name": self.group_name,
             "overall_passed": self.overall_passed,
             "overall_coverage_reached": self.overall_coverage_reached,
-            "overall_coverage_threshold": self.overall_coverage_threshold,
+            "overall_coverage_threshold": self.thresholds.overall,
             "overall_coverage": {"missed": self.overall_coverage.missed, "covered": self.overall_coverage.covered},
             "avg_changed_files_passed": self.avg_changed_files_passed,
             "avg_changed_files_coverage_reached": self.avg_changed_files_coverage_reached,
@@ -58,9 +72,9 @@ class EvaluatedReportCoverage:  # pylint: disable=too-many-instance-attributes
                 "covered": self.avg_changed_files_coverage.covered,
             },
             "changed_files_passed": self.changed_files_passed,
-            "changed_files_threshold": self.changed_files_threshold,
+            "changed_files_threshold": self.thresholds.changed_files,
             "changed_files_coverage_reached": self.changed_files_coverage_reached,
-            "per_changed_file_threshold": self.per_changed_file_threshold,
+            "per_changed_file_threshold": self.thresholds.per_changed_file,
             "had_changed_files_before_filtering": self.had_changed_files_before_filtering,
             "changed_lines": self.changed_lines.to_dict(),
         }
@@ -70,7 +84,7 @@ class EvaluatedReportCoverage:  # pylint: disable=too-many-instance-attributes
         clone = EvaluatedReportCoverage(self.name, self.group_name, self.path)
         clone.overall_passed = self.overall_passed
         clone.overall_coverage_reached = self.overall_coverage_reached
-        clone.overall_coverage_threshold = self.overall_coverage_threshold
+        clone.thresholds = self.thresholds
         clone.overall_coverage = Counter(self.overall_coverage.missed, self.overall_coverage.covered)
 
         clone.avg_changed_files_passed = self.avg_changed_files_passed
@@ -81,9 +95,7 @@ class EvaluatedReportCoverage:  # pylint: disable=too-many-instance-attributes
         )
 
         clone.changed_files_passed = dict(self.changed_files_passed)
-        clone.changed_files_threshold = self.changed_files_threshold
         clone.changed_files_coverage_reached = dict(self.changed_files_coverage_reached)
-        clone.per_changed_file_threshold = self.per_changed_file_threshold
         clone.had_changed_files_before_filtering = self.had_changed_files_before_filtering
         clone.changed_lines = self.changed_lines.clone()
         return clone

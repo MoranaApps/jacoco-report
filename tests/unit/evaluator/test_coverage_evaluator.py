@@ -4,7 +4,7 @@ import pytest
 from pytest_mock import MockerFixture
 from jacoco_report.evaluator.coverage_evaluator import CoverageEvaluator
 from jacoco_report.model.counter import Counter
-from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
+from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage, ReportThresholds
 from jacoco_report.model.file_coverage import FileCoverage
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.model.coverage import Coverage
@@ -142,7 +142,7 @@ def test_review_violations_report_overall_coverage_below_threshold(evaluator, mo
     report_evaluated_coverage: EvaluatedReportCoverage = EvaluatedReportCoverage("module-a")
     report_evaluated_coverage.overall_passed = False
     report_evaluated_coverage.overall_coverage_reached = 40.0
-    report_evaluated_coverage.overall_coverage_threshold = 50.0
+    report_evaluated_coverage.thresholds = ReportThresholds(overall=50.0)
 
     evaluator.evaluated_reports_coverage = {"filepath": report_evaluated_coverage}
     evaluator.review_violations()
@@ -159,11 +159,10 @@ def test_review_violations_report_changed_files_coverage_below_threshold(evaluat
     report_evaluated_coverage: EvaluatedReportCoverage = EvaluatedReportCoverage("module-a")
     report_evaluated_coverage.overall_passed = True
     report_evaluated_coverage.overall_coverage_reached = 60.0
-    report_evaluated_coverage.overall_coverage_threshold = 50.0
+    report_evaluated_coverage.thresholds = ReportThresholds(overall=50.0, changed_files=50.0)
 
     report_evaluated_coverage.avg_changed_files_passed = False
     report_evaluated_coverage.avg_changed_files_coverage_reached = 40.0
-    report_evaluated_coverage.changed_files_threshold = 50.0
 
     report_evaluated_coverage.changed_files_coverage_reached = {"filepath/report": 40.0}
     report_evaluated_coverage.changed_files_passed = {"filepath/report": False}
@@ -257,9 +256,9 @@ def test_threshold_uses_group_when_matched(mocker: MockerFixture):
     )
     evaluator.evaluate()
     ev = evaluator.evaluated_reports_coverage["report-a.xml"]
-    assert ev.overall_coverage_threshold == 70.0
-    assert ev.changed_files_threshold == 60.0
-    assert ev.per_changed_file_threshold == 50.0
+    assert ev.thresholds.overall == 70.0
+    assert ev.thresholds.changed_files == 60.0
+    assert ev.thresholds.per_changed_file == 50.0
 
 
 def test_threshold_falls_back_to_report_thresholds_default_when_no_group_matches(mocker: MockerFixture):
@@ -277,9 +276,9 @@ def test_threshold_falls_back_to_report_thresholds_default_when_no_group_matches
     evaluator.evaluate()
     ev = evaluator.evaluated_reports_coverage["report-b.xml"]
     # fallback chain: group field → report-thresholds-default → 0.0 (global NOT in chain)
-    assert ev.overall_coverage_threshold == 55.0
-    assert ev.changed_files_threshold == 45.0
-    assert ev.per_changed_file_threshold == 35.0
+    assert ev.thresholds.overall == 55.0
+    assert ev.thresholds.changed_files == 45.0
+    assert ev.thresholds.per_changed_file == 35.0
 
 
 def test_threshold_partial_group_thresholds_fall_back_to_report_thresholds_default(mocker: MockerFixture):
@@ -296,9 +295,9 @@ def test_threshold_partial_group_thresholds_fall_back_to_report_thresholds_defau
     evaluator.evaluate()
     ev = evaluator.evaluated_reports_coverage["report-c.xml"]
     # overall is set on the group; changed_files and per_file fall back to report_thresholds_default
-    assert ev.overall_coverage_threshold == 70.0
-    assert ev.changed_files_threshold == 45.0
-    assert ev.per_changed_file_threshold == 35.0
+    assert ev.thresholds.overall == 70.0
+    assert ev.thresholds.changed_files == 45.0
+    assert ev.thresholds.per_changed_file == 35.0
 
 
 # --- Task 29: report-thresholds-default fallback chain tests ---
@@ -324,9 +323,9 @@ def test_report_thresholds_default_fallback_all_explicit(mocker: MockerFixture):
     )
     evaluator.evaluate()
     ev = evaluator.evaluated_reports_coverage["report-a.xml"]
-    assert ev.overall_coverage_threshold == 80.0
-    assert ev.changed_files_threshold == 70.0
-    assert ev.per_changed_file_threshold == 60.0
+    assert ev.thresholds.overall == 80.0
+    assert ev.thresholds.changed_files == 70.0
+    assert ev.thresholds.per_changed_file == 60.0
 
 
 def test_report_thresholds_default_fallback_from_default(mocker: MockerFixture):
@@ -343,9 +342,9 @@ def test_report_thresholds_default_fallback_from_default(mocker: MockerFixture):
     )
     evaluator.evaluate()
     ev = evaluator.evaluated_reports_coverage["report-b.xml"]
-    assert ev.overall_coverage_threshold == 75.0
-    assert ev.changed_files_threshold == 60.0
-    assert ev.per_changed_file_threshold == 40.0
+    assert ev.thresholds.overall == 75.0
+    assert ev.thresholds.changed_files == 60.0
+    assert ev.thresholds.per_changed_file == 40.0
 
 
 def test_report_thresholds_default_fallback_to_zero(mocker: MockerFixture):
@@ -362,9 +361,9 @@ def test_report_thresholds_default_fallback_to_zero(mocker: MockerFixture):
     )
     evaluator.evaluate()
     ev = evaluator.evaluated_reports_coverage["report-c.xml"]
-    assert ev.overall_coverage_threshold == 0.0
-    assert ev.changed_files_threshold == 0.0
-    assert ev.per_changed_file_threshold == 0.0
+    assert ev.thresholds.overall == 0.0
+    assert ev.thresholds.changed_files == 0.0
+    assert ev.thresholds.per_changed_file == 0.0
 
 
 def test_report_thresholds_default_field_level_mix(mocker: MockerFixture):
@@ -381,9 +380,9 @@ def test_report_thresholds_default_field_level_mix(mocker: MockerFixture):
     )
     evaluator.evaluate()
     ev = evaluator.evaluated_reports_coverage["report-d.xml"]
-    assert ev.overall_coverage_threshold == 80.0  # from group
-    assert ev.changed_files_threshold == 60.0  # from report_thresholds_default
-    assert ev.per_changed_file_threshold == 0.0  # from report_thresholds_default
+    assert ev.thresholds.overall == 80.0  # from group
+    assert ev.thresholds.changed_files == 60.0  # from report_thresholds_default
+    assert ev.thresholds.per_changed_file == 0.0  # from report_thresholds_default
 
 
 def test_global_thresholds_unaffected_by_report_thresholds_default(mocker: MockerFixture):
@@ -442,7 +441,7 @@ def test_evaluate_populates_evaluated_groups_coverage():
 
     assert "team-a" in evaluator.evaluated_groups_coverage
     group_cov = evaluator.evaluated_groups_coverage["team-a"]
-    assert group_cov.overall_coverage_threshold == 80.0
+    assert group_cov.thresholds.overall == 80.0
     assert group_cov.overall_passed is True
 
 
@@ -1261,5 +1260,5 @@ def test_report_threshold_100_is_inclusive(
     evaluator.evaluate()
 
     evaluated = evaluator.evaluated_reports_coverage["mod.xml"]
-    assert evaluated.overall_coverage_threshold == 100.0
+    assert evaluated.thresholds.overall == 100.0
     assert evaluated.overall_passed is passed

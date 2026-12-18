@@ -703,7 +703,7 @@ class PRCommentGenerator:
         s = _table(header, separator)
         for name, ev in rows:
             cov = f"{ev.overall_coverage_reached}% / {ev.avg_changed_files_coverage_reached}%"
-            thres = f"{ev.overall_coverage_threshold}% / {ev.changed_files_threshold}%"
+            thres = f"{ev.thresholds.overall}% / {ev.thresholds.changed_files}%"
             status = f"{p if ev.overall_passed else f}/{p if ev.avg_changed_files_passed else f}"
             cells = [cov, *_changed_lines_cells(ev), thres]
             if delta_cell is not None:
@@ -775,7 +775,7 @@ class PRCommentGenerator:
                     f"{ecr.changed_files_coverage_reached[file_key]}%",
                     *_file_changed_lines_cells(ecr, file_key),
                     *self._file_uncovered_lines_cells(ecr, file_key),
-                    f"{ecr.per_changed_file_threshold}%",
+                    f"{ecr.thresholds.per_changed_file}%",
                     p if ecr.changed_files_passed[file_key] else f,
                 ]
                 lines.append(f"\n| [{filename}]({file_as_link_to_diff}) | {' | '.join(cells)} |")
@@ -872,7 +872,7 @@ class PRCommentGenerator:
                     f"{curr_erc.changed_files_coverage_reached[file_key]}%",
                     *_file_changed_lines_cells(curr_erc, file_key),
                     *self._file_uncovered_lines_cells(curr_erc, file_key),
-                    f"{curr_erc.per_changed_file_threshold}%",
+                    f"{curr_erc.thresholds.per_changed_file}%",
                     f"{'+' if diff > 0.001 else ''}{round(diff, 2)}%",
                     p if curr_erc.changed_files_passed[file_key] else f,
                 ]

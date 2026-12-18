@@ -11,7 +11,7 @@ from jacoco_report.model.changed_lines_coverage import ChangedLinesCoverage
 from jacoco_report.model.counter import Counter
 from jacoco_report.model.file_coverage import FileCoverage
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
-from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
+from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage, ReportThresholds
 from jacoco_report.model.report_group import ReportGroup
 from jacoco_report.utils.constants import CHANGED_LINES_METRICS
 
@@ -239,14 +239,14 @@ class CoverageEvaluator:
             if not evaluated_coverage_group.overall_passed:
                 group_violations.append(
                     f"Group '{group_name}' overall coverage {evaluated_coverage_group.overall_coverage_reached} "
-                    f"is below the threshold {evaluated_coverage_group.overall_coverage_threshold}."
+                    f"is below the threshold {evaluated_coverage_group.thresholds.overall}."
                 )
                 self.reached_threshold_overall = False
             if not evaluated_coverage_group.avg_changed_files_passed:
                 group_violations.append(
                     f"Group '{group_name}' changed files coverage "
                     f"{evaluated_coverage_group.avg_changed_files_coverage_reached} is below the threshold "
-                    f"{evaluated_coverage_group.changed_files_threshold}."
+                    f"{evaluated_coverage_group.thresholds.changed_files}."
                 )
                 self.reached_threshold_changed_files_average = False
 
@@ -258,14 +258,14 @@ class CoverageEvaluator:
             if not evaluated_coverage_report.overall_passed:
                 report_violations.append(
                     f"Report '{report_display}' overall coverage {evaluated_coverage_report.overall_coverage_reached} "
-                    f"is below the threshold {evaluated_coverage_report.overall_coverage_threshold}."
+                    f"is below the threshold {evaluated_coverage_report.thresholds.overall}."
                 )
                 self.reached_threshold_overall = False
             if not evaluated_coverage_report.avg_changed_files_passed:
                 report_violations.append(
                     f"Report '{report_display}' changed files coverage "
                     f"{evaluated_coverage_report.avg_changed_files_coverage_reached} is below the threshold "
-                    f"{evaluated_coverage_report.changed_files_threshold}."
+                    f"{evaluated_coverage_report.thresholds.changed_files}."
                 )
                 self.reached_threshold_changed_files_average = False
             for key, passed in evaluated_coverage_report.changed_files_passed.items():
@@ -273,7 +273,7 @@ class CoverageEvaluator:
                     changed_files_violations.append(
                         f"Report '{report_display}' changed file '{key}' coverage "
                         f"{evaluated_coverage_report.changed_files_coverage_reached[key]} is below the threshold "
-                        f"{evaluated_coverage_report.per_changed_file_threshold}."
+                        f"{evaluated_coverage_report.thresholds.per_changed_file}."
                     )
                     self.reached_threshold_per_change_file = False
 
@@ -291,9 +291,11 @@ class CoverageEvaluator:
         global-thresholds is a separate evaluation pass and is never in this fallback chain.
         """
         overall_threshold, changed_files_threshold, changed_per_file_threshold = self._group_thresholds(group)
-        evaluated_coverage.overall_coverage_threshold = overall_threshold
-        evaluated_coverage.changed_files_threshold = changed_files_threshold
-        evaluated_coverage.per_changed_file_threshold = changed_per_file_threshold
+        evaluated_coverage.thresholds = ReportThresholds(
+            overall=overall_threshold,
+            changed_files=changed_files_threshold,
+            per_changed_file=changed_per_file_threshold,
+        )
 
         has_overall_metric_weight = not (
             evaluated_coverage.overall_coverage.covered == 0 and evaluated_coverage.overall_coverage.missed == 0
@@ -367,9 +369,11 @@ class CoverageEvaluator:
         overall_threshold, changed_files_threshold, changed_per_file_threshold = self._set_thresholds(
             report_coverage.group_name
         )
-        evaluated_coverage_report.overall_coverage_threshold = overall_threshold
-        evaluated_coverage_report.changed_files_threshold = changed_files_threshold
-        evaluated_coverage_report.per_changed_file_threshold = changed_per_file_threshold
+        evaluated_coverage_report.thresholds = ReportThresholds(
+            overall=overall_threshold,
+            changed_files=changed_files_threshold,
+            per_changed_file=changed_per_file_threshold,
+        )
 
         has_overall_metric_weight = not (
             evaluated_coverage_report.overall_coverage.covered == 0

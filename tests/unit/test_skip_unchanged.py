@@ -615,7 +615,7 @@ def test_skip_unchanged_true_fail_unchanged_enabled_evaluates_filtered_reports(
     jr.run()
 
     assert any("Report 'Low Report' overall coverage 0.0 is below the threshold 50.0." in v for v in jr.violations)
-    assert jr.reached_threshold_fail_unchanged is False
+    assert jr.reached_thresholds.fail_unchanged is False
 
 
 def test_skip_unchanged_true_fail_unchanged_disabled_excludes_filtered_reports(
@@ -644,7 +644,7 @@ def test_skip_unchanged_true_fail_unchanged_disabled_excludes_filtered_reports(
     jr.run()
 
     assert not any("Report 'Low Report' overall coverage 0.0 is below the threshold 50.0." in v for v in jr.violations)
-    assert jr.reached_threshold_fail_unchanged is True
+    assert jr.reached_thresholds.fail_unchanged is True
 
 
 def test_operational_failure_marks_fail_unchanged_flag_false(mocker: MockerFixture):
@@ -665,7 +665,7 @@ def test_operational_failure_marks_fail_unchanged_flag_false(mocker: MockerFixtu
     jr.run()
 
     assert jr.has_operational_failure is True
-    assert jr.reached_threshold_fail_unchanged is False
+    assert jr.reached_thresholds.fail_unchanged is False
     assert "Failed to retrieve changed files from GitHub API." in jr.violations
 
 
@@ -694,7 +694,7 @@ def test_skip_unchanged_fail_unchanged_mixed_flow_uses_two_evaluator_passes(
     jr.run()
 
     assert evaluate_spy.call_count == 2
-    assert jr.reached_threshold_fail_unchanged is True
+    assert jr.reached_thresholds.fail_unchanged is True
 
 
 def test_run_reads_report_thresholds_default_once_across_evaluators(
@@ -1045,7 +1045,7 @@ def test_skip_unchanged_evaluate_unchanged_false_excludes_unchanged_group_from_v
     jr.run()
 
     assert jr.violations == [], f"Unchanged group must not produce violations, got: {jr.violations}"
-    assert jr.reached_threshold_overall is True
+    assert jr.reached_thresholds.overall is True
     # group-2 has no reports contributing to evaluation, so it carries no coverage data
     # and is treated as passed (zero metric weight) rather than failing on its low coverage.
     evaluated_groups = json.loads(jr.evaluated_coverage_groups)
