@@ -373,6 +373,21 @@ def test_group_is_not_flagged_when_its_changed_files_are_measured(mocker: Mocker
     assert evaluator.evaluated_groups_coverage["g1"].had_changed_files_before_filtering is False
 
 
+def test_group_is_not_flagged_when_another_report_has_measured_changed_files(mocker: MockerFixture):
+    # R1's only changed file is not measured, so R1 is flagged; R2's measured file keeps the group unflagged.
+    _set_metric(mocker, "instruction")
+
+    evaluator = _evaluate(
+        [_report("R1", {COMMENTED: _commented()}, "g1"), _report("R2", {GOOD: _good()}, "g1")],
+        [ReportGroup(name="g1", paths=["**"])],
+    )
+
+    assert evaluator.evaluated_reports_coverage["path/R1"].had_changed_files_before_filtering is True
+    group = evaluator.evaluated_groups_coverage["g1"]
+    assert group.changed_files_coverage_reached == {GOOD: 100.0}
+    assert group.had_changed_files_before_filtering is False
+
+
 @pytest.mark.parametrize("metric", ["instruction", "line"])
 def test_mixed_pr_changed_lines_hold_only_the_executable_file(mocker: MockerFixture, metric):
     _set_metric(mocker, metric)

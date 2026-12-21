@@ -228,6 +228,28 @@ def test_group_with_only_a_comment_only_file_passes_its_changed_files_average(mo
     assert _COMMENTED not in json_outputs["groups-coverage"]
 
 
+def test_passing_group_with_a_comment_only_report_and_a_measured_report_keeps_its_row(mocker: MockerFixture) -> None:
+    # The Not Measured Report's only change is comment lines; line 5 of Other.java is executable and covered.
+    other = "com/example/other/Other.java"
+    group_of_both = f"- name: g1\n  paths:\n    - {_GLOB}\n    - {_OTHER_GLOB}\n  thresholds: '0*0*0'\n"
+
+    body, _, json_outputs, result = _run(
+        mocker,
+        [_COMMENTED, other],
+        {_COMMENTED: frozenset({2, 3}), other: frozenset({5})},
+        INPUT_PATHS=_TWO_REPORTS,
+        INPUT_REPORT_GROUPS=group_of_both,
+        INPUT_REPORT_THRESHOLDS_DEFAULT="0.0*0.0*0.0",
+    )
+
+    assert result.exit_code == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    assert "| `g1` |" in body
+    assert "Other.java" in body
+    group = json.loads(json_outputs["groups-coverage"])["g1"]
+    assert group["had_changed_files_before_filtering"] is False
+    assert list(group["changed_files_coverage_reached"]) == [other]
+
+
 def test_group_average_and_json_leave_the_not_measured_file_out(mocker: MockerFixture) -> None:
     # With the file in the average the group would be 37.5 %, below 70; without it the group is 75 % and passes.
     _, _, json_outputs, result = _run(

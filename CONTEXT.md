@@ -294,6 +294,9 @@ service is needed.
     for `changed`/`failed-or-changed` and renders its changed-files cells as `0.0%` ✅, like rows without data.
   - Not-measured changed files (Invariants and gotchas) take the same path: no row at any level, and a group or report
     whose changed files are all not measured is hidden like a zero-weight one.
+  - A group gets `had_changed_files_before_filtering` only when one of its reports has it and the group's
+    `changed_files_coverage_reached` stays empty: a measured file in another of its reports keeps the group row. The
+    `groups-coverage` JSON output carries the same value.
   - A row drops (`OverallChange.is_drop`) when its Δ (the rounded value the comment shows) is `< -max_decrease` and
     its missed count of the selected metric grew, so deleting covered code passes. Group/global counters come from
     `_aggregate_counters`, the same ones as the Δ; a report compares its own counters with its baseline report's.
