@@ -2454,6 +2454,8 @@ def test_successful_more_source_files(
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_report_groups", return_value=[])
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_repository", return_value="MoranaApps/jacoco-report")
     mocker.patch("jacoco_report.action_inputs.ActionInputs.get_skip_unchanged", return_value=skip_unchanged)
+    # Uncovered lines are listed without links; a CI pull_request event payload would otherwise supply a head SHA.
+    mocker.patch("jacoco_report.action_inputs.ActionInputs.get_head_sha", return_value=None)
     mocker.patch("jacoco_report.utils.github.GitHub.get_pr_number", return_value=35)
     mocker.patch(
         "jacoco_report.utils.github.GitHub.get_pr_files",

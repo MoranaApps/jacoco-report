@@ -203,7 +203,10 @@ service is needed.
 - Changed-lines test traps: a test that does not care about changed lines uses `ALL_LINES` (`tests/conftest.py`) or an
   explicit executable line. Known changed lines with `frozenset()`, or with `lines={}`, mean "not measured", so the
   file leaves the changed-files checks. New fixture reports go under `tests/integration/fixtures/`, never under
-  `tests/data*` (unit tests glob those paths and count reports).
+  `tests/data*` (unit tests glob those paths and count reports). A unit test that runs `JaCoCoReport.run()` with
+  uncovered changed lines and asserts the comment text patches `ActionInputs.get_head_sha` (unit tests don't clear
+  `GITHUB_*`): on CI's `pull_request` runs the real `GITHUB_EVENT_PATH` gives a head SHA, so the lines become links
+  and a locally green test fails.
 - `tests/` is excluded from pylint (`.pylintrc` `ignore-paths=tests`) and coverage
   (`omit = ["tests/*"]`), but not from mypy: `mypy .` (with `check_untyped_defs`) type-checks the tests
   too, so a patched method used as a mock needs a `cast(MagicMock, ...)` before `.call_args` and friends.
