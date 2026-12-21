@@ -1,5 +1,5 @@
 -r requirements.in
-pylint==4.2.0
+pylint==4.2.1
 black==26.12.0
 pytest==9.2.0
 pytest-cov==7.1.0
@@ -7,4 +7,4 @@ pytest-mock==3.17.0
 mypy==2.5.0
 mypy-extensions==1.2.0
 types-requests==2.33.0.20261030
-types-PyYAML==6.0.12.20261217
+types-PyYAML==6.0.12.20261220
