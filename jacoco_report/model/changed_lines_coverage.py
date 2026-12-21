@@ -33,12 +33,15 @@ class ChangedLinesCoverage:
         files (dict[str, float]): Per file key, its changed-lines coverage in %, measurable files only.
         excluded (list[str]): Keys of files whose changed lines are unknown or that have no line data, each once.
         uncovered (dict[str, UncoveredLines]): Per file key, its uncovered changed lines. Not part of to_dict.
+        not_measured (list[str]): Keys of changed files whose diff holds no executable line, each once. Not part of
+            to_dict.
     """
 
     counter: Counter = field(default_factory=lambda: Counter(missed=0, covered=0))
     files: dict[str, float] = field(default_factory=dict)
     excluded: list[str] = field(default_factory=list)
     uncovered: dict[str, UncoveredLines] = field(default_factory=dict)
+    not_measured: list[str] = field(default_factory=list)
 
     @property
     def reached(self) -> float:
@@ -72,6 +75,19 @@ class ChangedLinesCoverage:
         if key not in self.excluded:
             self.excluded.append(key)
 
+    def add_not_measured(self, key: str) -> None:
+        """
+        Records a changed file that is not measured: its diff holds no executable line. A key is recorded once.
+
+        The file is left out of the changed-files checks whatever the selected metric, so this is recorded for every
+        metric.
+
+        Parameters:
+            key (str): The changed file's key in the report.
+        """
+        if key not in self.not_measured:
+            self.not_measured.append(key)
+
     def add_uncovered(self, key: str, path: str, ranges: tuple[tuple[int, int], ...]) -> None:
         """
         Records the uncovered changed lines of one file.
@@ -99,6 +115,8 @@ class ChangedLinesCoverage:
         self.uncovered.update(other.uncovered)
         for key in other.excluded:
             self.add_excluded(key)
+        for key in other.not_measured:
+            self.add_not_measured(key)
 
     def clone(self) -> "ChangedLinesCoverage":
         """Returns a copy that shares no mutable state with this one."""
@@ -107,6 +125,7 @@ class ChangedLinesCoverage:
             files=dict(self.files),
             excluded=list(self.excluded),
             uncovered=dict(self.uncovered),
+            not_measured=list(self.not_measured),
         )
 
     def to_dict(self) -> dict[str, Any]:

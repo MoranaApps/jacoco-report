@@ -21,6 +21,7 @@ from jacoco_report.generator.pr_comment_generator import PRCommentGenerator
 from jacoco_report.jacoco_report import JaCoCoReport
 from jacoco_report.model.counter import Counter
 from jacoco_report.model.file_coverage import FileCoverage
+from jacoco_report.model.line_coverage import LineCoverage
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.utils.enums import CommentLevelEnum
 from tests.conftest import pr_files
@@ -95,8 +96,8 @@ def _report_with_changes(name: str, make_report_file_coverage) -> ReportFileCove
         Counter(0, 10),
         Counter(0, 10),
         Counter(0, 10),
-        lines={},
-        changed_lines=frozenset(),
+        lines={1: LineCoverage(missed_instructions=0, covered_instructions=10, missed_branches=0, covered_branches=0)},
+        changed_lines=frozenset({1}),
     )
     return make_report_file_coverage(path=f"{name}.xml", name=name, changed_files_coverage={"src/Foo.java": fc})
 

@@ -4,6 +4,7 @@ A module for generating the JaCoCo report.
 
 import json
 import logging
+from collections.abc import Set as AbstractSet
 from typing import Collection, Optional
 
 from jacoco_report.action_inputs import ActionInputs
@@ -252,7 +253,12 @@ class JaCoCoReport:
         report_thresholds_default = ActionInputs.get_report_thresholds_default()
         filtered_evaluator = self._new_evaluator(filtered_unchanged_reports, report_groups, report_thresholds_default)
         filtered_evaluator.evaluate()
-        bs_evaluator = self._new_baseline_evaluator(bs_report_files_coverage, report_groups, report_thresholds_default)
+        bs_evaluator = self._new_baseline_evaluator(
+            bs_report_files_coverage,
+            report_groups,
+            report_thresholds_default,
+            not_measured=filtered_evaluator.not_measured_files(),
+        )
         # Every evaluated report is an unchanged one here, so all of them count for fail-unchanged.
         fail_unchanged_passed = not fail_unchanged_enabled or all(
             evaluated_report.overall_passed
@@ -323,7 +329,12 @@ class JaCoCoReport:
                 overall_evaluator.total_coverage_changed_files_passed
             )
 
-        bs_evaluator = self._new_baseline_evaluator(bs_report_files_coverage, report_groups, report_thresholds_default)
+        bs_evaluator = self._new_baseline_evaluator(
+            bs_report_files_coverage,
+            report_groups,
+            report_thresholds_default,
+            not_measured=evaluator_for_results.not_measured_files(),
+        )
 
         # Only the filtered unchanged reports count for fail-unchanged, read from the evaluator that saw them.
         fail_unchanged_passed = True
@@ -548,11 +559,16 @@ class JaCoCoReport:
         bs_reports: list[ReportFileCoverage],
         report_groups: list[ReportGroup],
         report_thresholds_default: tuple[float, float, float],
+        not_measured: AbstractSet[str] = frozenset(),
     ) -> CoverageEvaluator:
-        """Build the baseline evaluator, evaluated only when baseline reports were found (else it holds no data)."""
+        """Build the baseline evaluator, evaluated only when baseline reports were found (else it holds no data).
+
+        `not_measured` are the changed files the run leaves out of its changed-files checks. The baseline leaves out the
+        same files, so the delta compares the same files on both sides.
+        """
         bs_evaluator = JaCoCoReport._new_evaluator(bs_reports, report_groups, report_thresholds_default)
         if bs_reports:
-            bs_evaluator.evaluate()
+            bs_evaluator.evaluate(not_measured)
         return bs_evaluator
 
     def _apply_results(
@@ -578,6 +594,7 @@ class JaCoCoReport:
         self.total_changed_files_coverage_passed = evaluator.total_coverage_changed_files_passed
         self.total_changed_lines_coverage = evaluator.total_coverage_changed_lines()
         self._warn_changed_lines_excluded(evaluator)
+        self._warn_not_measured_files(evaluator)
 
         baseline = BaselineComparison(evaluator, bs_evaluator)
         self.total_coverage_delta = baseline.global_delta()
@@ -656,13 +673,35 @@ class JaCoCoReport:
         )
         if not excluded:
             return
-        shown = ", ".join(excluded[:5])
-        if len(excluded) > 5:
-            shown += f" and {len(excluded) - 5} more"
         print_action_warning(
             f"Changed-lines coverage skipped {len(excluded)} changed file(s) "
-            f"(lines unknown or no line data): {shown}."
+            f"(lines unknown or no line data): {JaCoCoReport._shown_names(excluded)}."
         )
+
+    @staticmethod
+    def _warn_not_measured_files(evaluator: CoverageEvaluator) -> None:
+        """
+        Warns once per run that some changed files are left out of the changed-files checks.
+
+        Such a file's diff holds no executable line, so it is not measured. Names the first five files in sorted
+        order, then the count of the rest. Printed for every metric; nothing is printed when no file is not measured.
+        """
+        not_measured = sorted(evaluator.not_measured_files())
+        if not not_measured:
+            return
+        print_action_warning(
+            f"Changed-files coverage skipped {len(not_measured)} changed file(s) "
+            "(the diff has no executable lines, so they are left out of the average and the per-file check): "
+            f"{JaCoCoReport._shown_names(not_measured)}."
+        )
+
+    @staticmethod
+    def _shown_names(names: list[str]) -> str:
+        """Returns the first five names joined by commas, then 'and N more' for the rest."""
+        shown = ", ".join(names[:5])
+        if len(names) > 5:
+            shown += f" and {len(names) - 5} more"
+        return shown
 
     def _verify_baseline(self) -> None:
         """Check the baseline metadata against baseline-sha, once per run. A mismatch is a warning, not a failure."""

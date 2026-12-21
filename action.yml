@@ -107,6 +107,8 @@ inputs:
       no-decrease fails when the overall coverage of the global result, a group or a report drops against its baseline
       by more than max-decrease percentage points and its missed count grows. It needs baseline-paths.
       changed-lines fails when the changed-lines coverage of the run is below changed-lines-threshold.
+      A changed file whose diff has no executable line is not measured and is left out of changed-files-average and
+      per-changed-file.
       Leave empty to disable failing on threshold breaches.
     required: false
     default: 'overall,changed-files-average,per-changed-file,changed-lines'

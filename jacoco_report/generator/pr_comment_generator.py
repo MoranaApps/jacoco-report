@@ -307,8 +307,8 @@ class PRCommentGenerator:
             dropped_groups = self._dropped_row_keys(filtered_groups, is_group=True)
             dropped_reports = self._dropped_row_keys(filtered_reports, is_group=False)
 
-            # Hide reports and groups whose changed files all have zero metric weight, unless they fail a threshold
-            # or dropped against the baseline: a failing row must not vanish from the comment.
+            # Hide reports and groups whose changed files all have zero metric weight or are not measured, unless they
+            # fail a threshold or dropped against the baseline: a failing row must not vanish from the comment.
             filtered_reports = self._keep_zero_weight_rows_that_fail(filtered_reports, dropped_reports)
             filtered_groups = self._keep_zero_weight_rows_that_fail(filtered_groups, dropped_groups)
 
@@ -378,7 +378,7 @@ class PRCommentGenerator:
     def _keep_zero_weight_rows_that_fail(
         self, evaluated_coverages: dict[str, EvaluatedReportCoverage], dropped_keys: frozenset[str]
     ) -> dict[str, EvaluatedReportCoverage]:
-        """Hide rows whose changed files all have zero metric weight, except rows that fail a threshold or dropped."""
+        """Hide rows whose changed files all have zero metric weight or are not measured, unless failing or dropped."""
         return {
             key: coverage
             for key, coverage in evaluated_coverages.items()

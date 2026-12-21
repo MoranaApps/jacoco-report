@@ -116,10 +116,12 @@ A `full` comment with `baseline-paths` set looks like this (abridged):
 The comment and the outputs show two coverage numbers for the pull request:
 
 - **Changed files** (`coverage-changed-files`): the coverage of the files the PR touches, measured on the whole files
-  and counted together, so a larger file weighs more. This is the value the changed-files threshold checks.
+  and counted together, so a larger file weighs more. This is the value the changed-files threshold checks. A
+  changed file whose diff has no executable line is not measured and is left out of this number; see
+  [thresholds](docs/inputs/thresholds.md#changed-files-that-are-not-measured).
 - **Changed lines** (`coverage-changed-lines`): the coverage of only the lines the PR adds or modifies. It shows how
   well the new code is tested, whatever the rest of the file looks like. Lines that JaCoCo has no entry for (blank
-  lines, comments, declarations) are not counted.
+  lines, comments, declarations, often continuation lines of multi-line statements) are not counted.
 
 For example, a PR that changes 10 lines of a 1,000-line file can show `91.67%` for the changed file and `66.67%`
 for the changed lines.

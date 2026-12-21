@@ -47,8 +47,8 @@ overall * changed-files-average * per-changed-file
 | Position | Dimension | Example |
 |----------|-----------|---------|
 | 1 | Overall coverage (all files in group) | `80` |
-| 2 | Coverage of all changed files counted together (a larger file weighs more) | `70` |
-| 3 | Minimum coverage per individual changed file | `60` |
+| 2 | Coverage of all measured changed files counted together (a larger file weighs more) | `70` |
+| 3 | Minimum coverage per individual measured changed file | `60` |
 
 A field may be left empty to inherit from `report-thresholds-default`:
 

@@ -92,6 +92,24 @@ class FileCoverage(Coverage, _FileLocation):
                 ranges.append((number, number))
         return ranges
 
+    def has_executable_changed_lines(self) -> Optional[bool]:
+        """
+        Tells whether some changed line of the pull request holds code, judged from the instruction counters.
+
+        A changed line is executable when its <line> entry has missed or covered instructions; a changed line without
+        an entry is not. An empty changed-line set (a deletion-only diff, a pure rename or a mode change) has no
+        executable line either. The verdict does not depend on the metric: a file with executable changed lines is
+        measured for every metric.
+
+        Returns:
+            bool or None: True when a changed line is executable, False when none is (comments, blank lines, imports,
+            or no changed line at all), None when the changed lines or the line data are unknown
+        """
+        if self.lines is None or self.changed_lines is None:
+            return None
+        executable = (self.lines[number] for number in self.changed_lines if number in self.lines)
+        return any(line.missed_instructions + line.covered_instructions > 0 for line in executable)
+
     def changed_lines_counter(self, metric_type: str) -> Optional[Counter]:
         """
         Returns the counter of the given metric summed over the changed lines of the pull request.
