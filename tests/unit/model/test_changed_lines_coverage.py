@@ -228,3 +228,54 @@ def test_to_dict_does_not_carry_uncovered_lines():
         "files_coverage_reached": {"a.java": 91.67},
         "excluded_files": [],
     }
+
+
+def test_not_measured_defaults_to_empty_and_instances_do_not_share_it():
+    first = ChangedLinesCoverage()
+    second = ChangedLinesCoverage()
+
+    first.add_not_measured("a.java")
+
+    assert second.not_measured == []
+
+
+def test_add_not_measured_keeps_each_key_once_in_first_seen_order():
+    changed_lines = ChangedLinesCoverage()
+
+    changed_lines.add_not_measured("b.java")
+    changed_lines.add_not_measured("a.java")
+    changed_lines.add_not_measured("b.java")
+
+    assert changed_lines.not_measured == ["b.java", "a.java"]
+
+
+def test_merge_unions_the_not_measured_keys_of_the_other_side_without_duplicates():
+    first = ChangedLinesCoverage()
+    first.add_not_measured("x.java")
+    second = ChangedLinesCoverage()
+    second.add_not_measured("y.java")
+    second.add_not_measured("x.java")
+
+    first.merge(second)
+
+    assert first.not_measured == ["x.java", "y.java"]
+    assert second.not_measured == ["y.java", "x.java"]
+
+
+def test_clone_copies_not_measured_keys_independently():
+    original = ChangedLinesCoverage()
+    original.add_not_measured("a.java")
+
+    copy = original.clone()
+    copy.add_not_measured("b.java")
+
+    assert copy.not_measured == ["a.java", "b.java"]
+    assert original.not_measured == ["a.java"]
+
+
+def test_to_dict_does_not_carry_not_measured_keys():
+    changed_lines = ChangedLinesCoverage()
+    changed_lines.add_file("a.java", Counter(missed=1, covered=11))
+    changed_lines.add_not_measured("b.java")
+
+    assert set(changed_lines.to_dict()) == {"coverage_reached", "coverage", "files_coverage_reached", "excluded_files"}

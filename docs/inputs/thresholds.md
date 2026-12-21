@@ -14,6 +14,20 @@ The action runs **two independent threshold passes**:
 `fail-on-threshold` selects which of the evaluated dimensions actually fail the action. This lets
 you evaluate and display all dimensions in the comment while only enforcing a subset in CI.
 
+## Changed files that are not measured
+
+- A changed file whose diff has no executable line (for example comments, blank lines or imports) is not measured.
+  It is left out of `changed-files-average`, the per-changed-file check and the changed-files table, for every
+  `metric`.
+- Its changed lines must be known and its report must have line data. A changed line without a `<line>` entry counts
+  as not executable. A diff that only deletes lines or renames the file has no changed line, so its file is not
+  measured too.
+- Limit: JaCoCo often has no entry for the continuation lines of a multi-line statement, so an edit to only such a
+  line can leave its file not measured.
+- Unknown changed lines or missing line data keep the whole-file check; for a `metric` with changed-lines coverage,
+  the changed-lines warning names those files. Not-measured files get their own job-log warning, once per run,
+  naming the first five such files, then `and N more`.
+
 ## Input formats
 
 ### `global-thresholds`
@@ -57,7 +71,7 @@ same data is evaluated twice. For multi-module projects without groups it does a
 low-coverage module cannot be masked by others at the global level.
 
 ```text
-75*60*50   →  overall ≥ 75 %, avg ≥ 60 %, each changed file ≥ 50 %
+75*60*50   →  overall ≥ 75 %, avg ≥ 60 %, each measured changed file ≥ 50 %
 0*0*60     →  only per-changed-file enforced per report
 0*0*0      →  no per-report enforcement (default)
 ```
@@ -71,7 +85,7 @@ Comma- or newline-separated list of dimension names:
 | Value | Dimension |
 |-------|-----------|
 | `overall` | Global overall coverage |
-| `changed-files-average` | Global coverage of all changed files counted together (a larger file weighs more) |
+| `changed-files-average` | Global coverage of all measured changed files counted together (a larger file weighs more) |
 | `per-changed-file` | Global per-changed-file and per-report / per-group per-changed-file threshold |
 | `fail-unchanged` | Unchanged reports filtered by `skip-unchanged` still fail |
 | `no-decrease` | Overall coverage must not drop against `baseline-paths` by more than `max-decrease`. See [`no-decrease` rules](#no-decrease-rules) |

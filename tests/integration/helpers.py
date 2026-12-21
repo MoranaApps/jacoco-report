@@ -21,7 +21,7 @@ from pathlib import Path
 
 from pytest_mock import MockerFixture
 
-from tests.conftest import pr_files
+from tests.conftest import ALL_LINES, pr_files
 
 TESTS_DIR: Path = Path(__file__).parent.parent
 DATA_DIR: Path = TESTS_DIR / "data"
@@ -166,8 +166,8 @@ def mock_github_offline(
     changed_files
         Changed file paths returned by the mocked pull-request files API.
     changed_lines
-        Per changed file, the lines it adds or modifies (None: unknown). Without it every changed file has
-        known lines and none of them adds any, so no changed-lines warning is raised.
+        Per changed file, the lines it adds or modifies (None: unknown). Without it every changed file is measured:
+        all of its lines are changed (ALL_LINES), so no changed-lines warning is raised.
 
     Returns
     -------
@@ -175,7 +175,7 @@ def mock_github_offline(
         Mutable list that accumulates posted PR comment bodies.
     """
     if changed_lines is None:
-        changed_lines = {name: frozenset() for name in changed_files}
+        changed_lines = {name: ALL_LINES for name in changed_files}
     mocker.patch(
         "jacoco_report.utils.github.GitHub.get_pr_files",
         return_value=pr_files(changed_files, changed_lines),

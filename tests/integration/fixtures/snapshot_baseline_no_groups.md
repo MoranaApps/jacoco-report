@@ -4,11 +4,11 @@
 |-------------------|-----|-----|-----|----|
 | **Overall**       | 92.0% | 0.0% | +4.5% | ✅ |
 | **Changed Files** | 90.25% | 0.0% | -4.75% | ✅ |
-| **Changed Lines** | — | — | — | — |
+| **Changed Lines** | 91.33% | — | — | — |
 
 | Report | Coverage (O/Ch) | Changed lines | Threshold (O/Ch) | Δ Coverage (O/Ch) | Status (O/Ch) |
 |--------|----------|-----------|-----------|------------|--------|
-| `Module Large Report` | 91.33% / 90.25% | — | 0.0% / 0.0% | -4.17% / -4.75% | ✅/✅ |
+| `Module Large Report` | 91.33% / 90.25% | 91.33% | 0.0% / 0.0% | -4.17% / -4.75% | ✅/✅ |
 | `Module Small Report` | 97.0% / 0.0% | — | 0.0% / 0.0% | 0.0% / 0.0% | ✅/✅ |
 | `notification: API Module Report` | 95.0% / 0.0% | — | 0.0% / 0.0% | 0.0% / 0.0% | ✅/✅ |
 | `notification: Client HTTP Module Report` | 90.0% / 0.0% | — | 0.0% / 0.0% | 0.0% / 0.0% | ✅/✅ |
@@ -20,8 +20,8 @@
 
 | File Path | Coverage | Changed lines | Uncovered lines | Threshold | Δ Coverage | Status |
 |-----------|----------|-----------|--------------|-----------|------------|--------|
-| [BigClass.java](https://github.com/owner/repo/pull/1/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | — | — | 0.0% | -5.0% | ✅ |
-| [MidClass.java](https://github.com/owner/repo/pull/1/files#diff-3371f6a8118785a239bd8e06a35f29cab63074eddacfd456caecd1da1c68c2dd) | 90.83% | — | — | 0.0% | 0.0% | ✅ |
+| [BigClass.java](https://github.com/owner/repo/pull/1/files#diff-ead3b50565c5dda5dc7e32be690e80a71f6e317d66aaa386b5942b484476832d) | 90.0% | 90.0% | [L3](https://github.com/owner/repo/blob/0123456789abcdef0123456789abcdef01234567/com/example/module_large/BigClass.java#L3) | 0.0% | -5.0% | ✅ |
+| [MidClass.java](https://github.com/owner/repo/pull/1/files#diff-3371f6a8118785a239bd8e06a35f29cab63074eddacfd456caecd1da1c68c2dd) | 90.83% | 98.0% | [L3](https://github.com/owner/repo/blob/0123456789abcdef0123456789abcdef01234567/com/example/module_large/MidClass.java#L3) | 0.0% | 0.0% | ✅ |
 
 ---
 *Run [1111111111](https://github.com/owner/repo/actions/runs/1111111111) · Event: `pull_request`*

@@ -21,8 +21,10 @@ differs.
 \* Groups table is included only when `report-groups` is configured.
 
 A group or report row whose changed files all have no data for the selected `metric` (for example
-`metric: branch` and a change to a class without branches) is hidden at every level, unless it fails
-its threshold or, with `no-decrease` in `fail-on-threshold`, dropped against the baseline.
+`metric: branch` and a change to a class without branches), or whose changed files are all not measured (see
+[thresholds.md](thresholds.md#changed-files-that-are-not-measured)), is hidden at every level, unless it fails
+its threshold or, with `no-decrease` in `fail-on-threshold`, dropped against the baseline. A not-measured file has no
+row in the Changed-files table at any level.
 
 Default: `full`
 
@@ -155,8 +157,8 @@ comment-level: 'failed-or-changed'
 
 Changed lines are the lines a PR adds or modifies, taken from GitHub's patch of each file. Their coverage uses the
 selected `metric`; only some metric values have changed-lines coverage
-(see [metric.md](metric.md)). JaCoCo has no entry for blank lines, comments and
-declarations, so those lines are not counted.
+(see [metric.md](metric.md)). JaCoCo has no entry for blank lines, comments and declarations, and often none for
+continuation lines of multi-line statements, so those lines are not counted.
 
 - **Changed Lines row** (global table): the run's changed-lines coverage. Its Threshold and Status cells show the
   `changed-lines-threshold` and ✅/❌ only when that is above `0` and a changed line is measurable; otherwise they

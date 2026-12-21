@@ -4,6 +4,7 @@ A module evaluating the coverage of the reports.
 
 import logging
 
+from collections.abc import Set as AbstractSet
 from typing import Optional
 
 from jacoco_report.action_inputs import ActionInputs
@@ -64,9 +65,13 @@ class CoverageEvaluator:
         self.reached_threshold_changed_files_average: bool = True
         self.reached_threshold_per_change_file: bool = True
 
-    def evaluate(self) -> None:
+    def evaluate(self, not_measured: AbstractSet[str] = frozenset()) -> None:
         """
         Evaluates the coverage of the all reports.
+
+        Parameters:
+            not_measured (AbstractSet[str]): Keys of changed files to leave out in addition to those this evaluator
+                finds not measured. The baseline passes the run's keys, so both sides average the same files.
 
         Returns:
             None
@@ -77,6 +82,7 @@ class CoverageEvaluator:
         global_overall = Counter(0, 0)
         global_changed_files = Counter(0, 0)
         changed_file_counter = 0
+        not_measured_keys = self._find_not_measured_keys() | not_measured
 
         # evaluation of all report files (report == input xml file)
         seen_report_names: set[str] = set()
@@ -91,19 +97,9 @@ class CoverageEvaluator:
             global_overall.append(mi, co)
 
             # get report's changed files values
-            for key, changed_file_coverage in report.changed_files_coverage.items():
-                mi, co = changed_file_coverage.get_values_by_metric(m)
-                # Skip files with zero metric weight (no coverage data for selected metric)
-                has_file_metric_weight = not (mi == 0 and co == 0)
-                if not has_file_metric_weight:
-                    continue
-                changed_file_counter += 1
-                global_changed_files.append(mi, co)  # sum all reports
-                evaluated_coverage_report.changed_files_coverage_reached[key] = (
-                    changed_file_coverage.get_coverage_by_metric(m)
-                )
-                evaluated_coverage_report.avg_changed_files_coverage.append(mi, co)
-                self._add_changed_lines(evaluated_coverage_report, key, changed_file_coverage, m)
+            changed_file_counter += self._add_changed_files(
+                report, evaluated_coverage_report, global_changed_files, not_measured_keys, m
+            )
 
             # If report had changed files but none were added (all filtered), mark it
             if report.changed_files_coverage and not evaluated_coverage_report.changed_files_coverage_reached:
@@ -175,6 +171,75 @@ class CoverageEvaluator:
 
         # review for violations
         self.review_violations()
+
+    def _add_changed_files(
+        self,
+        report: ReportFileCoverage,
+        evaluated_coverage: EvaluatedReportCoverage,
+        global_changed_files: Counter,
+        not_measured_keys: AbstractSet[str],
+        metric: str,
+    ) -> int:
+        """
+        Adds the changed files of one report to the changed-files average, the per-file values and the changed-lines
+        coverage. Files with zero metric weight and files in not_measured_keys are left out. A file in not_measured_keys
+        is recorded as not measured first, so the record does not depend on the metric.
+
+        Parameters:
+            report (ReportFileCoverage): The report whose changed files are added
+            evaluated_coverage (EvaluatedReportCoverage): The evaluated coverage of the report
+            global_changed_files (Counter): The changed-files counter summed over all reports, updated in place
+            not_measured_keys (AbstractSet[str]): The keys left out of the changed-files checks
+            metric (str): The selected metric
+
+        Returns:
+            int: The number of changed files added
+        """
+        added = 0
+        for key, changed_file_coverage in report.changed_files_coverage.items():
+            if key in not_measured_keys:
+                evaluated_coverage.changed_lines.add_not_measured(key)
+                continue
+            mi, co = changed_file_coverage.get_values_by_metric(metric)
+            # Skip files with zero metric weight (no coverage data for selected metric)
+            has_file_metric_weight = not (mi == 0 and co == 0)
+            if not has_file_metric_weight:
+                continue
+            added += 1
+            global_changed_files.append(mi, co)  # sum all reports
+            evaluated_coverage.changed_files_coverage_reached[key] = changed_file_coverage.get_coverage_by_metric(
+                metric
+            )
+            evaluated_coverage.avg_changed_files_coverage.append(mi, co)
+            self._add_changed_lines(evaluated_coverage, key, changed_file_coverage, metric)
+        return added
+
+    def not_measured_files(self) -> set[str]:
+        """
+        Returns the keys of the changed files that evaluate() left out as not measured, over all evaluated reports.
+
+        Empty before evaluate(), and when no changed file is not measured. The orchestrator reads this instead of the
+        parsed reports.
+
+        Returns:
+            set[str]: The keys recorded as not measured in the evaluated reports
+        """
+        return {key for report in self.evaluated_reports_coverage.values() for key in report.changed_lines.not_measured}
+
+    def _find_not_measured_keys(self) -> set[str]:
+        """
+        Returns the keys of the changed files that are not measured: in every report holding the key, its changed
+        lines have no executable code (see FileCoverage.has_executable_changed_lines). A report without a verdict for
+        the key (unknown changed lines or line data) keeps it checked, so each key is decided once for the whole run.
+
+        Returns:
+            set[str]: The keys to leave out of the changed-files checks; empty when no changed file is not measured
+        """
+        verdicts: dict[str, set[Optional[bool]]] = {}
+        for report in self._report_files_coverage:
+            for key, changed_file_coverage in report.changed_files_coverage.items():
+                verdicts.setdefault(key, set()).add(changed_file_coverage.has_executable_changed_lines())
+        return {key for key, found in verdicts.items() if found == {False}}
 
     @staticmethod
     def _add_changed_lines(
@@ -332,7 +397,7 @@ class CoverageEvaluator:
                 evaluated_coverage.name,
             )
         # Log changed files info when there are files with metric weight, or when all files
-        # were filtered out (zero metric weight).
+        # were filtered out (zero metric weight or not measured).
         if has_changed_files_for_log or not has_changed_files_metric_weight:
             if has_changed_files_metric_weight:
                 logger.info(
@@ -399,18 +464,10 @@ class CoverageEvaluator:
                 evaluated_coverage_report.avg_changed_files_coverage_reached >= changed_files_threshold
             )
 
-        # Evaluate per-file thresholds only for changed files that have metric weight.
-        # Files with zero coverage data (covered=0, missed=0) for selected metric are
-        # filtered out and NOT included in changed_files_passed — they won't appear in PR comment tables.
-        for key, changed_file_coverage in report_coverage.changed_files_coverage.items():
-            metric = ActionInputs.get_metric()
-            missed, covered = changed_file_coverage.get_values_by_metric(metric)
-            has_file_metric_weight = not (missed == 0 and covered == 0)
-
-            if has_file_metric_weight:
-                evaluated_coverage_report.changed_files_passed[key] = (
-                    changed_file_coverage.get_coverage_by_metric(metric) >= changed_per_file_threshold
-                )
+        # Per-file thresholds apply to the changed files evaluate() kept. Files with zero metric weight and files
+        # not measured are not in changed_files_coverage_reached, so they get no entry and no PR comment row.
+        for key, coverage in evaluated_coverage_report.changed_files_coverage_reached.items():
+            evaluated_coverage_report.changed_files_passed[key] = coverage >= changed_per_file_threshold
 
         if has_overall_metric_weight:
             logger.info(

@@ -18,6 +18,10 @@ from jacoco_report.model.pull_request_files import PullRequestFiles
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.utils.github import GitHub
 
+# The changed lines of a test file that is measured as a whole: every line of the file is changed (the PR adds the
+# whole file). An empty set means a diff that changes no line, which is not measured.
+ALL_LINES: frozenset[int] = frozenset(range(1, 10_001))
+
 
 def pr_files(names: list[str], lines: Optional[dict[str, Optional[frozenset[int]]]] = None) -> PullRequestFiles:
     """

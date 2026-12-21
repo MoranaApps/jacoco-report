@@ -49,7 +49,7 @@ class EvaluatedReportCoverage:
         self.changed_files_passed: dict[str, bool] = {}
         self.changed_files_coverage_reached: dict[str, float] = {}
 
-        # Flag: True if original report had changed files but all were filtered due to zero metric weight
+        # Flag: True if original report had changed files but all were filtered (zero metric weight or not measured)
         self.had_changed_files_before_filtering: bool = False
 
         # changed lines (lines the PR adds or modifies) for the selected metric

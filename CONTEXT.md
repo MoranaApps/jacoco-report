@@ -108,6 +108,9 @@ and pass/fail are written back via `GITHUB_OUTPUT` and the process exit code.
   `FileCoverage.changed_lines: Optional[frozenset[int]]` (10th field, default `None` = unknown): the PR's added or
   modified new-side lines of that file, set only by the parser (see Changed-lines coverage below).
   `changed_lines_counter(metric)` = `counter_for_lines(metric, changed_lines)`, `None` when either input is `None`.
+  `has_executable_changed_lines() -> Optional[bool]`: instruction-based, metric-independent. `True` when some changed
+  line's `<line>` entry has `mi + ci > 0`; `False` when none does (a changed line without an entry is not executable,
+  and a known empty set gives `False`); `None` when `changed_lines` or `lines` is `None`.
   `pr_path: Optional[str]` (default `None`): the PR file name the key matched, set with `changed_lines`, else `None`.
   `uncovered_changed_ranges(metric)` → merged inclusive `(first, last)` ranges of the changed lines that lower the
   changed-lines coverage: `instruction` `mi > 0`, `branch` `mb > 0`, `line` `ci == 0 and mi > 0`; a changed line
@@ -121,6 +124,7 @@ and pass/fail are written back via `GITHUB_OUTPUT` and the process exit code.
   `changed_lines: ChangedLinesCoverage`.
 - `ChangedLinesCoverage` (`model/changed_lines_coverage.py`) — changed-lines coverage of a report, a group or the run:
   `counter` (summed `Counter`), `files` (key → % for measurable files only), `excluded` (keys left out),
+  `not_measured` (keys of changed files with no executable line, unique; `add_not_measured`; not in `to_dict`),
   `uncovered` (key → `UncoveredLines(path, ranges)`: the PR file name and the uncovered ranges; frozen; `add_uncovered`;
   not in `to_dict`). `merge`, `clone`, `to_dict`. `reached` = `counter.coverage()`; `measurable` = missed + covered > 0.
 - Two independent threshold passes: **global** (`global-thresholds`: overall + changed-files-average,
@@ -191,10 +195,15 @@ service is needed.
 - Tests that mock the PR's files patch `GitHub.get_pr_files`, returning
   `pr_files(names, lines=None)` (`tests/conftest.py`; lines unknown by default). Integration tests use
   `mock_github_offline(mocker, changed_files, changed_lines=None)` (`tests/integration/helpers.py`): without
-  `changed_lines` each file has known lines that add nothing, so no changed-lines warning is raised. It also patches
+  `changed_lines` each file is entirely changed (`ALL_LINES`, `tests/conftest.py`): it is measured, and no
+  changed-lines warning is raised. It also patches
   `GitHub.get_pull_request_head_sha` to `_OFFLINE_HEAD_SHA`. `capture_run` deletes every `INPUT_*` and `GITHUB_*`
   var before a run, so a test without `INPUT_PR_NUMBER` must set `GITHUB_EVENT_PATH` itself (a file with
   `pull_request.head.sha`); otherwise its head commit is unknown.
+- Changed-lines test traps: a test that does not care about changed lines uses `ALL_LINES` (`tests/conftest.py`) or an
+  explicit executable line. Known changed lines with `frozenset()`, or with `lines={}`, mean "not measured", so the
+  file leaves the changed-files checks. New fixture reports go under `tests/integration/fixtures/`, never under
+  `tests/data*` (unit tests glob those paths and count reports).
 - `tests/` is excluded from pylint (`.pylintrc` `ignore-paths=tests`) and coverage
   (`omit = ["tests/*"]`), but not from mypy: `mypy .` (with `check_untyped_defs`) type-checks the tests
   too, so a patched method used as a mock needs a `cast(MagicMock, ...)` before `.call_args` and friends.
@@ -280,6 +289,8 @@ service is needed.
     (`had_changed_files_before_filtering`) are hidden at every level, except rows that fail a fixed threshold or
     dropped (`_keep_zero_weight_rows_that_fail`; drops are computed before it). Such a kept row counts as changed
     for `changed`/`failed-or-changed` and renders its changed-files cells as `0.0%` ✅, like rows without data.
+  - Not-measured changed files (Invariants and gotchas) take the same path: no row at any level, and a group or report
+    whose changed files are all not measured is hidden like a zero-weight one.
   - A row drops (`OverallChange.is_drop`) when its Δ (the rounded value the comment shows) is `< -max_decrease` and
     its missed count of the selected metric grew, so deleting covered code passes. Group/global counters come from
     `_aggregate_counters`, the same ones as the Δ; a report compares its own counters with its baseline report's.
@@ -390,7 +401,7 @@ service is needed.
   no such job: after the swap, a PR to it without bypass waits forever, so add the job there before such a PR.
 - Changed-lines coverage has one global opt-in gate, `changed-lines-threshold` (scope decided with the user: no group
   or report value). `changed-lines` is in the default `fail-on-threshold` list; with the threshold at `0` it changes
-  nothing. Changed-files coverage keeps every threshold, output and JSON key unchanged.
+  nothing.
 - Uncovered changed lines are the lines that lower the Changed lines % of the metric (`instruction` `mi > 0`, `branch`
   `mb > 0`, `line` `ci == 0 and mi > 0`), decided with the user. Rejected: only lines that did not run.
 - The Uncovered lines column comes right after `Changed lines` and is shown whenever the metric has changed-lines
@@ -398,6 +409,21 @@ service is needed.
   Rejected: a column only when a range exists; ranges inside the Changed lines cell.
 - Uncovered ranges bridge lines with no JaCoCo `<line>` entry (blank, comment, declaration); a line with an entry
   splits them, decided with the user. Rejected: consecutive line numbers only.
+- Changed files are left out of the changed-files checks only on positive evidence: changed lines known, line data
+  present, and no executable changed line. Unknown changed lines or missing line data keep the whole-file check,
+  because missing data (GitHub sends no patch for very large diffs; reports without `<line>` entries) would otherwise
+  let untested files skip every changed-file threshold.
+- "Executable" means an instruction in the changed line's `<line>` entry, for every metric (the ticket's "the diff
+  contains no executable lines"). Rejected: a metric-weight rule, which would drop files from `branch` checks whenever
+  the diff adds no branch.
+- A known empty changed-line set (deletion-only diff, pure rename, mode change) is not measured: such a diff adds no
+  executable line. Decided with the user.
+- The verdict is per file key for the whole run: every report holding the key must agree. The baseline then leaves out
+  the same keys with one set, without pairing its reports with the run's. Rejected: per-report pairing (differs
+  between global and group scope).
+- A not-measured file gets no PR-comment row or note; the job-log warning is the only trace. A comment note would add
+  generator code, snapshot churn and docs for no extra decision value.
+- The job-log warning names file keys, as the changed-lines warning does, not base names.
 
 ## Invariants and gotchas
 
@@ -426,7 +452,8 @@ service is needed.
   `lines` `None` with one WARNING, never partial data; the counters are still parsed. A source with several keys
   (workspace matches) shares one `lines` dict by reference between its `FileCoverage` entries: never mutate it.
   Baseline reports go through the same parser, so their changed files get line data too. `lines` is read only by
-  `changed_lines_counter`, which needs `changed_lines`; baseline changed files have none (see Changed-lines coverage).
+  `changed_lines_counter` and `has_executable_changed_lines()`, which need `changed_lines`; baseline changed files have
+  none (see Changed-lines coverage).
 - Changed-lines coverage (`changed_lines`): the PR's added or modified lines that JaCoCo has line data for.
   - Source: `GitHub.get_pr_files()` → `PullRequestFiles.changed_lines`; `run()` passes `filenames` and `changed_lines`
     to `JaCoCoReportParser(changed_files, changed_lines)`. A parser built without a map gives `None` everywhere.
@@ -455,6 +482,24 @@ service is needed.
     `FileCoverage.uncovered_changed_ranges`. Text `L10–L14` (en dash), `L31` for one line; anchor `#L10-L14` /
     `#L31`; path `quote(path, safe="/")` of `pr_path`, never the report key. No blob base (unknown head SHA): the same
     text without links. At most 10 ranges per file, then `+N more`. The `failed` clone keeps them.
+- Not-measured changed files (the changed-files checks): a changed file is not measured when its verdict
+  (`FileCoverage.has_executable_changed_lines()`) is `False`. `CoverageEvaluator._find_not_measured_keys()` decides each
+  key once per run inside `evaluate()`: it must be `False` in every report holding the key; any `True` or `None` keeps
+  it checked. `_add_changed_files` records the key first (`ChangedLinesCoverage.add_not_measured`), before the
+  zero-weight skip, so the record does not depend on the metric. The key then adds no counter, no
+  `changed_files_coverage_reached` entry and no changed-lines entry.
+  - `ChangedLinesCoverage.not_measured` holds the keys of each evaluated report. `merge` unions them into groups,
+    `clone` copies them, `to_dict` omits them (no output change).
+  - `CoverageEvaluator.not_measured_files()` = union over `evaluated_reports_coverage`: empty before `evaluate()` and
+    when `evaluate()` is stubbed. The orchestrator reads only this, never the parsed reports.
+  - `_evaluate_report` derives `changed_files_passed` from `changed_files_coverage_reached`: one skip decision.
+  - Baseline: `JaCoCoReport._new_baseline_evaluator(..., not_measured)` calls `evaluate(not_measured)` with the run's
+    `not_measured_files()`, so the global, group, report and per-file Δ compare the same files. The per-file Δ needs
+    no code.
+  - JSON outputs lose the file key, as zero-weight files do. No PR-comment row or note.
+    `JaCoCoReport._warn_not_measured_files` (after `_warn_changed_lines_excluded`) prints one job-log warning: sorted
+    file keys, first five, then `and N more`.
+  - `evaluate()` is at `max-branches=12` (`.pylintrc`), so the per-file loop lives in `_add_changed_files`.
 - Pylint's gate is zero messages: `.pylintrc` `fail-under=10`; CI runs pylint and uses its exit code, not a score.
 - `make lint`, `make format`, `make build` and the black step of `make check` take `$(git ls-files '*.py')`: a new
   untracked `.py` file is not linted, formatted or compiled until it is `git add`ed. pytest and `mypy .` still see it.
@@ -587,7 +632,8 @@ service is needed.
   The parser splits on `\n` only: `splitlines()` also breaks on `\x0c`, ` `, a lone `\r` etc. inside a
   content line, which shifts later numbers and lets a PR author forge a hunk header (tests pin both).
   Removed files are absent. No `patch`: `frozenset()` when `changes == 0` (pure rename or mode change), else
-  `None` ("lines unknown", one INFO line per run). Reading `PR_FILES_CAP` (3000, the endpoint's cap) files or
+  `None` ("lines unknown", one INFO line per run). A patch with no added line (deletion-only) also gives `frozenset()`,
+  which means "not measured" (Invariants). Reading `PR_FILES_CAP` (3000, the endpoint's cap) files or
   more logs one WARNING that the list may be truncated. `get_pr_files()` is the only reader of the PR files endpoint;
   names-only callers use `.filenames`. Its tests pin the URL: the passed `pr_number` (never `GITHUB_REF`) and the custom
   API base. The orchestrator passes `filenames` and `changed_lines` to the parser.
@@ -617,7 +663,9 @@ service is needed.
     (`_coverage_table`). Changed-files table: a `Changed lines` column after `Coverage`, per file, then an
     `Uncovered lines` column (`_file_uncovered_lines_cells`): `—` when the file is not in `changed_lines.files`, empty
     when it has no uncovered line.
-  - `—` = not measurable: the report/group has no weight, or the file is excluded or has no weight. `_NOT_MEASURED`.
+  - `—` = not measurable: the report/group has no weight, or the file is excluded or has no weight. `_NOT_MEASURED`
+    (`pr_comment_generator.py`) is this cell value. A not-measured changed file (Invariants) has no row, so it never
+    shows `—`.
   - Excluded note: `excluded_files_note(paths)` and `split_excluded(note)` in `report_body.py`, a cuttable
     `<details>` section (log header `EXCLUDED_LOG_HEADER`). Placed after the detail tables, before the ungrouped
     warning. Shown only at levels with detail tables, when the visible reports have excluded files.

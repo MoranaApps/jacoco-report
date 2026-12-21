@@ -322,3 +322,56 @@ def test_uncovered_ranges_split_at_a_covered_changed_line():
     file_coverage = _file_for_uncovered(lines, frozenset({20, 21, 22}))
 
     assert file_coverage.uncovered_changed_ranges("instruction") == [(20, 20), (22, 22)]
+
+
+# has_executable_changed_lines
+
+
+def test_has_executable_changed_lines_is_none_without_changed_lines():
+    assert _file_with_changed_lines(_sample_lines(), None).has_executable_changed_lines() is None
+
+
+def test_has_executable_changed_lines_is_none_without_line_data():
+    assert _file_with_changed_lines(None, frozenset({5})).has_executable_changed_lines() is None
+
+
+def test_has_executable_changed_lines_is_false_for_an_empty_changed_line_set():
+    # A deletion-only diff, a pure rename or a mode change: no changed line is executable.
+    assert _file_with_changed_lines(_sample_lines(), frozenset()).has_executable_changed_lines() is False
+
+
+def test_has_executable_changed_lines_is_none_for_an_empty_changed_line_set_without_line_data():
+    assert _file_with_changed_lines(None, frozenset()).has_executable_changed_lines() is None
+
+
+def test_has_executable_changed_lines_is_false_when_changed_lines_have_no_entry():
+    # 100 and 101 are changed but have no <line> entry (blank lines, comments, imports).
+    file_coverage = _file_with_changed_lines(_sample_lines(), frozenset({100, 101}))
+    assert file_coverage.has_executable_changed_lines() is False
+
+
+def test_has_executable_changed_lines_is_false_when_changed_lines_have_no_instructions():
+    lines = {
+        20: LineCoverage(missed_instructions=0, covered_instructions=0, missed_branches=0, covered_branches=0),
+        21: LineCoverage(missed_instructions=0, covered_instructions=0, missed_branches=2, covered_branches=0),
+    }
+    file_coverage = _file_with_changed_lines(lines, frozenset({20, 21, 100}))
+    assert file_coverage.has_executable_changed_lines() is False
+
+
+def test_has_executable_changed_lines_is_true_when_a_changed_line_has_missed_instructions():
+    file_coverage = _file_with_changed_lines(_sample_lines(), frozenset({11, 9}))
+    assert file_coverage.has_executable_changed_lines() is True
+
+
+def test_has_executable_changed_lines_is_true_when_a_changed_line_has_covered_instructions_only():
+    lines = {
+        20: LineCoverage(missed_instructions=0, covered_instructions=3, missed_branches=0, covered_branches=0),
+    }
+    file_coverage = _file_with_changed_lines(lines, frozenset({20}))
+    assert file_coverage.has_executable_changed_lines() is True
+
+
+def test_has_executable_changed_lines_is_true_when_one_of_several_changed_lines_is_executable():
+    file_coverage = _file_with_changed_lines(_sample_lines(), frozenset({100, 101, 5}))
+    assert file_coverage.has_executable_changed_lines() is True

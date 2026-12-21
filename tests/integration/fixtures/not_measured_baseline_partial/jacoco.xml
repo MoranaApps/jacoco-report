@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<report name="Not Measured Report">
+    <package name="com/example/notmeasured">
+        <sourcefile name="Tested.java">
+            <line nr="5" mi="2" ci="1" mb="0" cb="0"/>
+            <counter type="INSTRUCTION" missed="3" covered="1"/>
+            <counter type="BRANCH" missed="0" covered="0"/>
+            <counter type="LINE" missed="1" covered="0"/>
+            <counter type="COMPLEXITY" missed="1" covered="0"/>
+            <counter type="METHOD" missed="0" covered="1"/>
+            <counter type="CLASS" missed="0" covered="1"/>
+        </sourcefile>
+    </package>
+    <counter type="INSTRUCTION" missed="3" covered="1"/>
+    <counter type="BRANCH" missed="0" covered="0"/>
+    <counter type="LINE" missed="1" covered="0"/>
+    <counter type="COMPLEXITY" missed="1" covered="0"/>
+    <counter type="METHOD" missed="0" covered="1"/>
+    <counter type="CLASS" missed="0" covered="1"/>
+</report>
