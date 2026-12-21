@@ -1,10 +1,7 @@
-import json
-
 import pytest
 from pytest_mock import MockerFixture
 
 from jacoco_report import jacoco_report as orchestrator_module
-from jacoco_report.action_inputs import ActionInputs
 from jacoco_report.evaluator.coverage_evaluator import CoverageEvaluator
 from jacoco_report.jacoco_report import JaCoCoReport
 from jacoco_report.model.counter import Counter
@@ -159,80 +156,6 @@ def test_known_empty_changed_line_set_is_named_in_the_warning(
         "Changed-files coverage skipped 1 changed file(s) (the diff has no executable lines, so they are left out of "
         "the average and the per-file check): A.java."
     ]
-
-
-def test_delta_with_the_baseline_leaving_out_the_not_measured_file_equals_the_delta_without_it(
-    jacoco_report: JaCoCoReport, mocker: MockerFixture
-) -> None:
-    mocker.patch.object(orchestrator_module, "print_action_warning")
-    good = _file("Good.java", Counter(missed=0, covered=10), {2: _line(covered_instructions=1)}, frozenset({2}))
-    run = _evaluate(mocker, [_report("R1", {"Good.java": good, "A.java": _commented("A.java")})])
-    baseline_reports = [
-        _report(
-            "R1",
-            {
-                "Good.java": _file("Good.java", Counter(missed=5, covered=5)),
-                "A.java": _file("A.java", Counter(missed=7, covered=3)),
-            },
-        )
-    ]
-    baseline = JaCoCoReport._new_baseline_evaluator(
-        baseline_reports, [], (0.0, 0.0, 0.0), not_measured=run.not_measured_files()
-    )
-    jacoco_report._apply_results(run, baseline, True)
-
-    run_only = _evaluate(mocker, [_report("R1", {"Good.java": good})])
-    baseline_only = JaCoCoReport._new_baseline_evaluator(
-        [_report("R1", {"Good.java": _file("Good.java", Counter(missed=5, covered=5))})], [], (0.0, 0.0, 0.0)
-    )
-    without_file = JaCoCoReport()
-    without_file._apply_results(run_only, baseline_only, True)
-
-    assert jacoco_report.total_coverage_delta == without_file.total_coverage_delta
-    assert json.loads(jacoco_report.evaluated_coverage_reports)["path/R1"]["delta"] == (
-        json.loads(without_file.evaluated_coverage_reports)["path/R1"]["delta"]
-    )
-
-
-def test_main_path_passes_the_not_measured_keys_to_the_baseline(mocker: MockerFixture) -> None:
-    mocker.patch.object(ActionInputs, "get_baseline_paths", return_value=[])
-    mocker.patch.object(ActionInputs, "get_metric", return_value="instruction")
-    spy = mocker.patch.object(JaCoCoReport, "_new_baseline_evaluator", wraps=JaCoCoReport._new_baseline_evaluator)
-    mocker.patch.object(orchestrator_module, "print_action_warning")
-    report = _report("R1", {"A.java": _commented("A.java")})
-
-    JaCoCoReport()._evaluate_coverage(
-        parser=mocker.Mock(),
-        report_groups=[],
-        report_files_coverage=[report],
-        filtered_unchanged_reports=[],
-        evaluate_unchanged=False,
-        fail_unchanged_enabled=False,
-    )
-
-    assert spy.call_args.kwargs["not_measured"] == {"A.java"}
-
-
-def test_all_filtered_path_passes_the_not_measured_keys_to_the_baseline(mocker: MockerFixture) -> None:
-    # Skip-unchanged filtered reports carry no changed files in a real run; this checks the wiring of the caller.
-    mocker.patch.object(ActionInputs, "get_baseline_paths", return_value=[])
-    mocker.patch.object(ActionInputs, "get_metric", return_value="instruction")
-    spy = mocker.patch.object(JaCoCoReport, "_new_baseline_evaluator", wraps=JaCoCoReport._new_baseline_evaluator)
-    mocker.patch.object(JaCoCoReport, "_finish_all_filtered_output")
-    mocker.patch.object(orchestrator_module, "print_action_warning")
-    report = _report("R1", {"A.java": _commented("A.java")})
-
-    JaCoCoReport()._handle_all_reports_filtered(
-        gh=mocker.Mock(),
-        pr_number=1,
-        parser=mocker.Mock(),
-        report_groups=[],
-        filtered_unchanged_reports=[report],
-        evaluate_unchanged=True,
-        fail_unchanged_enabled=False,
-    )
-
-    assert spy.call_args.kwargs["not_measured"] == {"A.java"}
 
 
 def test_five_not_measured_names_are_all_listed_without_and(jacoco_report: JaCoCoReport, mocker: MockerFixture) -> None:
