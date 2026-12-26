@@ -23,7 +23,6 @@ jobs:
       pull-requests: read
 
     steps:
-      # Changed lines cover the whole PR; their line numbers match the code checked out here
       - name: Checkout
         uses: actions/checkout@v7
 

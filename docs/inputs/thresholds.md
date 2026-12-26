@@ -24,8 +24,6 @@ you evaluate and display all dimensions in the comment while only enforcing a su
   measured too.
 - Limit: JaCoCo often has no entry for the continuation lines of a multi-line statement, so an edit to only such a
   line can leave its file not measured.
-- The changed lines cover the whole PR, with the line numbers of the commit that was built (see
-  [README](../../README.md#which-commit-the-line-numbers-come-from)).
 - Unknown changed lines or missing line data keep the whole-file check; for a `metric` with changed-lines coverage,
   the changed-lines warning names those files. Not-measured files get their own job-log warning, once per run,
   naming the first five such files, then `and N more`.

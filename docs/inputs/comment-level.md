@@ -155,10 +155,9 @@ comment-level: 'failed-or-changed'
 
 ## Changed lines in the comment
 
-Changed lines are the lines a PR adds or modifies, in all its commits together, taken from GitHub's patch of each file.
-Their line numbers are those of the commit that was built (see
-[README](../../README.md#which-commit-the-line-numbers-come-from)). Their coverage uses the selected `metric`;
-only some metric values have changed-lines coverage (see [metric.md](metric.md)). JaCoCo has no entry for
+Changed lines are the lines a PR adds or modifies, taken from GitHub's patch of each file, numbered by the
+[commit that was built](../../README.md#which-commit-the-line-numbers-come-from). Their coverage uses the selected
+`metric`; only some metric values have changed-lines coverage (see [metric.md](metric.md)). JaCoCo has no entry for
 blank lines, comments and declarations, and often none for continuation lines of multi-line statements, so those lines
 are not counted.
 
@@ -176,8 +175,6 @@ are not counted.
 - **Changed-lines warning** (detail tables; not at `minimal`): lists the changed files left out of the changed-lines
   coverage, because GitHub gave no patch for them (for example, a very large diff) or the JaCoCo report has no line
   data for them. Their **Changed lines** cell is `—`. The job log warns once per run and names the first five files.
-  When the run [skips changed lines](../../README.md#which-commit-the-line-numbers-come-from), the list gives that
-  reason instead, and the job log names the checked-out commit, not the files.
 - With `baseline-paths`, changed lines have no Δ: the Changed Lines row shows `—` in the Δ column.
 
 ---
