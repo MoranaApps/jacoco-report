@@ -26,12 +26,12 @@ def uncovered_lines_cell(entry: Optional[UncoveredLines], blob_base: Optional[st
     """
     Renders the uncovered changed lines of one file as a table cell.
 
-    Each range links to the file at the head commit when blob_base is set, otherwise it is plain text. The
+    Each range links to the file at the commit of blob_base when it is set, otherwise it is plain text. The
     path is percent-encoded, so a file name cannot break the link or the table row.
 
     Parameters:
         entry (Optional[UncoveredLines]): The file's uncovered ranges, None when it has none
-        blob_base (Optional[str]): "{server}/{repo}/blob/{head_sha}", or None when the head commit is unknown
+        blob_base (Optional[str]): "{server}/{repo}/blob/{sha}", or None when the commit to link is unknown
 
     Returns:
         str: The cell text, "" when there is nothing uncovered

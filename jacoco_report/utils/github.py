@@ -15,7 +15,7 @@ from urllib3.connectionpool import ConnectionPool
 from urllib3.response import BaseHTTPResponse
 from urllib3.util.retry import Retry
 
-from jacoco_report.model.pull_request_files import PullRequestFiles
+from jacoco_report.model.pull_request_files import BuiltCommit, PullRequestFiles
 from jacoco_report.utils.constants import (
     DEFAULT_GITHUB_API_URL,
     DEFAULT_GITHUB_SERVER_URL,
@@ -64,6 +64,20 @@ def _changed_lines_of(file_info: dict[str, Any]) -> Optional[frozenset[int]]:
     if file_info.get("changes") == 0:
         return frozenset()
     return None
+
+
+def _parent_shas_of(commit: dict[str, Any]) -> Optional[tuple[str, ...]]:
+    """Gets the parent SHAs of a commit as GitHub lists them, or None when the list is missing or malformed."""
+    parents = commit.get("parents")
+    if not isinstance(parents, list):
+        return None
+    shas: list[str] = []
+    for parent in parents:
+        sha = parent.get("sha") if isinstance(parent, dict) else None
+        if not isinstance(sha, str):
+            return None
+        shas.append(sha)
+    return tuple(shas)
 
 
 def _hint_for_http_error(http_err: requests.HTTPError) -> Optional[str]:
@@ -232,6 +246,81 @@ class GitHub:
             )
         return PullRequestFiles(filenames=filenames, changed_lines=changed_lines)
 
+    def get_commit(self, sha: str) -> Optional[BuiltCommit]:
+        """
+        Gets a commit with its parents and the lines its files change against the first parent.
+
+        Parameters:
+            sha (str): The full commit SHA.
+
+        Returns:
+            Optional[BuiltCommit]: The parents and changed lines, or None if any page could not be read or the
+            response has an unexpected shape. The file list stops at PR_FILES_CAP files, so a larger commit lacks
+            the files beyond it.
+        """
+        repo = os.getenv("GITHUB_REPOSITORY")
+        api_url = f"{self.__gh_url}/repos/{repo}/commits/{sha}"
+        logger.debug("GitHub - URL: %s", api_url)
+
+        per_page = 100  # Maximum GitHub allows
+        page = 1
+        parents: Optional[tuple[str, ...]] = None
+        changed_lines: dict[str, Optional[frozenset[int]]] = {}
+        files_read = 0
+
+        while True:
+            response = self.send_request("GET", api_url, params={"per_page": per_page, "page": page})
+            if response is None:
+                logger.error("Failed to get the commit %s.", sha)
+                return None
+            try:
+                commit = response.json()
+            except ValueError:
+                logger.error("Unexpected response format for the commit %s: body is not JSON.", sha)
+                return None
+            page_files = commit.get("files") if isinstance(commit, dict) else None
+            if not isinstance(page_files, list):
+                logger.error("Unexpected response format for the commit %s: no file list.", sha)
+                return None
+            if parents is None:
+                parents = _parent_shas_of(commit)
+                if parents is None:
+                    logger.error("Unexpected response format for the commit %s: no parent list.", sha)
+                    return None
+
+            for file_info in page_files:
+                if not isinstance(file_info, dict):
+                    logger.error("Unexpected response format for the commit %s: file entry is not an object.", sha)
+                    return None
+                filename = file_info.get("filename")
+                if not isinstance(filename, str) or not filename or file_info.get("status") == "removed":
+                    continue
+                changed_lines[filename] = _changed_lines_of(file_info)
+            files_read += len(page_files)
+
+            if not page_files or files_read >= PR_FILES_CAP or "next" not in response.links:
+                break
+            page += 1
+
+        return BuiltCommit(parents=parents, changed_lines=changed_lines)
+
+    def _get_pull_request(self, pr_number: int) -> dict[str, Any]:
+        """Gets the pull request from the API; empty when it could not be read or is not a JSON object."""
+        repo = os.getenv("GITHUB_REPOSITORY")
+        api_url = f"{self.__gh_url}/repos/{repo}/pulls/{pr_number}"
+        logger.debug("GitHub - URL: %s", api_url)
+
+        response = self.send_request("GET", api_url)
+        if response is None:
+            logger.debug("Failed to get the pull request %s.", pr_number)
+            return {}
+        try:
+            pull_request = response.json()
+        except ValueError:
+            logger.debug("The pull request %s response is not JSON.", pr_number)
+            return {}
+        return pull_request if isinstance(pull_request, dict) else {}
+
     def get_pull_request_head_sha(self, pr_number: int) -> Optional[str]:
         """
         Gets the head commit SHA of the pull request from the API (pull_request.head.sha).
@@ -242,22 +331,37 @@ class GitHub:
         Returns:
             Optional[str]: The head SHA as sent by GitHub (not validated), or None if it could not be read.
         """
-        repo = os.getenv("GITHUB_REPOSITORY")
-        api_url = f"{self.__gh_url}/repos/{repo}/pulls/{pr_number}"
-        logger.debug("GitHub - URL: %s", api_url)
-
-        response = self.send_request("GET", api_url)
-        if response is None:
-            logger.debug("Failed to get the pull request %s.", pr_number)
-            return None
-        try:
-            pull_request = response.json()
-        except ValueError:
-            logger.debug("The pull request %s response is not JSON.", pr_number)
-            return None
-        head = pull_request.get("head") if isinstance(pull_request, dict) else None
+        head = self._get_pull_request(pr_number).get("head")
         sha = head.get("sha") if isinstance(head, dict) else None
         return sha if isinstance(sha, str) else None
+
+    def get_pull_request_merge_sha(self, pr_number: int) -> Optional[str]:
+        """
+        Gets the merge commit SHA GitHub currently has for the pull request (merge_commit_sha).
+
+        Parameters:
+            pr_number (int): The PR number.
+
+        Returns:
+            Optional[str]: The SHA as sent by GitHub (not validated), or None when it has none or it could not be read.
+        """
+        sha = self._get_pull_request(pr_number).get("merge_commit_sha")
+        return sha if isinstance(sha, str) else None
+
+    @staticmethod
+    def _get_pull_request_from_event() -> dict[str, Any]:
+        """Gets the pull request of the event payload; empty when the event file is unreadable or has none."""
+        event_path = os.getenv("GITHUB_EVENT_PATH")
+        if not event_path:
+            return {}
+        try:
+            with open(event_path, "r", encoding="utf-8") as f:
+                event_data = json.load(f)
+        except (OSError, ValueError):
+            logger.debug("Failed to read the event payload at GITHUB_EVENT_PATH.")
+            return {}
+        pull_request = event_data.get("pull_request") if isinstance(event_data, dict) else None
+        return pull_request if isinstance(pull_request, dict) else {}
 
     def get_head_sha_from_event(self) -> Optional[str]:
         """
@@ -267,19 +371,13 @@ class GitHub:
             Optional[str]: The head SHA as sent by GitHub (not validated), or None when the event file is missing,
             unreadable, or has no string SHA.
         """
-        event_path = os.getenv("GITHUB_EVENT_PATH")
-        if not event_path:
-            return None
-        try:
-            with open(event_path, "r", encoding="utf-8") as f:
-                event_data = json.load(f)
-        except (OSError, ValueError):
-            logger.debug("Failed to read the event payload at GITHUB_EVENT_PATH.")
-            return None
-        pull_request = event_data.get("pull_request") if isinstance(event_data, dict) else None
-        head = pull_request.get("head") if isinstance(pull_request, dict) else None
+        head = self._get_pull_request_from_event().get("head")
         sha = head.get("sha") if isinstance(head, dict) else None
         return sha if isinstance(sha, str) else None
+
+    def is_event_for_pr(self, pr_number: int) -> bool:
+        """Whether the event payload is for this pull request (the pr-number input can select another one)."""
+        return self._get_pull_request_from_event().get("number") == pr_number
 
     def send_request(
         self, method: str, url: str, data: Optional[dict] = None, params: Optional[dict] = None

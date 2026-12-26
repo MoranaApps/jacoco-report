@@ -27,10 +27,11 @@ digging through CI logs.
 - `jacoco_report/` — the action's package: `action_inputs.py` (reads/validates every `INPUT_*` env
   var), `jacoco_report.py` (orchestrator, class `JaCoCoReport`), `scanner/` (glob-based XML
   discovery), `parser/` (JaCoCo XML → model), `evaluator/` (threshold evaluation; `baseline_comparison.py`:
-  baseline matching and Δ; `baseline_verification.py`: the `baseline-sha` check), `generator/` (PR
+  baseline matching and Δ; `baseline_verification.py`: the `baseline-sha` check; `built_commit.py`: changed lines from
+  the built commit), `generator/` (PR
   comment and job summary markdown; `report_body.py`: the body parts and the cut to GitHub's limits;
   `uncovered_lines.py`: the Uncovered lines cell), `model/` (data classes),
-  `utils/` (GitHub API client, GH Actions I/O, enums, constants, logging)
+  `utils/` (GitHub API client, `checkout.py`: built commit read from `.git`, GH Actions I/O, enums, constants, logging)
 - `main.py` — entry point: `ActionInputs` → `JaCoCoReport` → GH Action outputs/exit code
 - `action.yml` — composite action definition: the real inputs/outputs contract; a `setup` step builds
   a venv under `$RUNNER_TEMP`, then the Run step runs `main.py` with that venv's interpreter
@@ -156,9 +157,9 @@ Commands are in `AGENTS.md` → "This project" (wrapped by the root `Makefile`).
 locally you need every `INPUT_*` env var set (see `DEVELOPER.md` → "Run Scripts Locally" for a
 template script) plus GitHub-context vars (`GITHUB_REPOSITORY`, `GITHUB_EVENT_NAME=pull_request`)
 and a real token to call the GitHub API. The PR number comes from `INPUT_PR_NUMBER`, else a
-`GITHUB_EVENT_PATH` payload with `pull_request.number`; `GITHUB_REF` is not read. The head commit SHA (uncovered-line
-links) comes from the API when `INPUT_PR_NUMBER` is set, else from `pull_request.head.sha` in `GITHUB_EVENT_PATH`;
-`GITHUB_SHA` is not read. No database or other
+`GITHUB_EVENT_PATH` payload with `pull_request.number`; `GITHUB_REF` is not read. The PR head SHA comes from the API
+when `INPUT_PR_NUMBER` is set, else from `pull_request.head.sha` in `GITHUB_EVENT_PATH`. The built commit needs
+`GITHUB_WORKSPACE` set to a checkout holding the reports (see Built commit below). No database or other
 service is needed.
 
 ## Conventions
@@ -199,7 +200,10 @@ service is needed.
   changed-lines warning is raised. It also patches
   `GitHub.get_pull_request_head_sha` to `_OFFLINE_HEAD_SHA`. `capture_run` deletes every `INPUT_*` and `GITHUB_*`
   var before a run, so a test without `INPUT_PR_NUMBER` must set `GITHUB_EVENT_PATH` itself (a file with
-  `pull_request.head.sha`); otherwise its head commit is unknown.
+  `pull_request.head.sha`); otherwise its head commit is unknown. The same holds for `GITHUB_WORKSPACE`: a test that
+  needs the built commit sets it to a tmp workspace with a fake `.git` (`HEAD` file), else the built commit is unknown.
+  Unit tests get the same from the autouse fixture `no_runner_workspace` (`tests/unit/conftest.py`): on CI the runner's
+  `GITHUB_WORKSPACE` would make `run()` read the real checkout and call the commits API.
 - Changed-lines test traps: a test that does not care about changed lines uses `ALL_LINES` (`tests/conftest.py`) or an
   explicit executable line. Known changed lines with `frozenset()`, or with `lines={}`, mean "not measured", so the
   file leaves the changed-files checks. New fixture reports go under `tests/integration/fixtures/`, never under
@@ -361,6 +365,10 @@ service is needed.
 
 ## Key decisions
 
+- Changed lines cover the whole PR (the merge commit's first-parent diff, or the PR files list). Their line numbers
+  follow the built commit (checkout `HEAD`), not the PR head, because JaCoCo's line numbers come from it
+  (see Built commit). Rejected: a `ref:` change required from callers, and turning changed lines off whenever the base
+  moves (it moves often). Links to a merge commit are used only when its line numbers differ.
 - `global-thresholds` and `report-thresholds-default`/group thresholds are intentionally two separate
   evaluation passes, not a fallback chain (repeated in comments across `coverage_evaluator.py` and
   `action_inputs.py`).
@@ -461,8 +469,11 @@ service is needed.
   `changed_lines_counter` and `has_executable_changed_lines()`, which need `changed_lines`; baseline changed files have
   none (see Changed-lines coverage).
 - Changed-lines coverage (`changed_lines`): the PR's added or modified lines that JaCoCo has line data for.
-  - Source: `GitHub.get_pr_files()` → `PullRequestFiles.changed_lines`; `run()` passes `filenames` and `changed_lines`
-    to `JaCoCoReportParser(changed_files, changed_lines)`. A parser built without a map gives `None` everywhere.
+  - Source: `GitHub.get_pr_files()` gives `filenames` and the PR's `changed_lines`.
+    `JaCoCoReport._pr_files_of_built_commit` → `align_with_built_commit` (`evaluator/built_commit.py`) swaps in the
+    built commit's lines (see Built commit).
+    `run()` passes `filenames` and `changed_lines` to `JaCoCoReportParser(changed_files, changed_lines)`. A parser built
+    without a map gives `None` everywhere.
   - Attach rule (`_pr_lines_for_key`): the PR files matching a changed key (`_matches_changed_file`) must be exactly
     one, else `changed_lines` is `None`. That covers the `<package>/<sourcefile>` fallback matching several PR files
     (a monorepo) and a PR file whose lines are unknown. Never a union: a union would score one XML entry against
@@ -486,7 +497,7 @@ service is needed.
     changed lines.
   - Uncovered ranges (`generator/uncovered_lines.py`, `uncovered_lines_cell`, pure): the rule and bridging live in
     `FileCoverage.uncovered_changed_ranges`. Text `L10–L14` (en dash), `L31` for one line; anchor `#L10-L14` /
-    `#L31`; path `quote(path, safe="/")` of `pr_path`, never the report key. No blob base (unknown head SHA): the same
+    `#L31`; path `quote(path, safe="/")` of `pr_path`, never the report key. No blob base (unknown link SHA): the same
     text without links. At most 10 ranges per file, then `+N more`. The `failed` clone keeps them.
 - Not-measured changed files (the changed-files checks): a changed file is not measured when its verdict
   (`FileCoverage.has_executable_changed_lines()`) is `False`. `CoverageEvaluator._find_not_measured_keys()` decides each
@@ -622,15 +633,47 @@ service is needed.
 - The PR number has one source: `ActionInputs.get_pr_number()`, resolved once in `JaCoCoReport.run()` and passed to
   every GitHub call that needs it (`get_pr_files`, `get_comments`, `add_comment`). Nothing reads `GITHUB_REF`,
   so changed files and the comment always come from the same PR.
-- The head commit SHA (uncovered-line links) has one rule, the same source switch as the PR number:
-  `ActionInputs.get_head_sha(gh, pr_number)`. `pr-number` set → `GitHub.get_pull_request_head_sha` (API); else
+- The PR head SHA (used by the built-commit comparison and as the link fallback) has one rule, the same source
+  switch as the PR number: `ActionInputs.get_head_sha(gh, pr_number)`. `pr-number` set →
+  `GitHub.get_pull_request_head_sha` (API); else
   `GitHub.get_head_sha_from_event` (`pull_request.head.sha` in `GITHUB_EVENT_PATH`). Only a value that fully matches
   `COMMIT_SHA_REGEX` is used; otherwise `get_head_sha` logs its one `logger.warning` and the ranges are plain text, the
   run's result unchanged. The two lookups log their own failures at `debug`; a failed API call also logs
-  `send_request`'s `error` line. `GITHUB_SHA` is never read: on `pull_request` events it is the merge
+  `send_request`'s `error` line. `GITHUB_SHA` is not a source for it: on `pull_request` events it is the merge
   commit, not the head commit.
-  `PRCommentGenerator._blob_base` is a cached property, resolved on first use: at most one API call and one warning
-  per generator, and none when no range is rendered.
+- Built commit (the commit the JaCoCo reports were built from; source of changed lines and of the link SHA):
+  - Read by `read_built_commit(report_paths, GITHUB_WORKSPACE)` (`utils/checkout.py`): `HEAD` of the nearest `.git`
+    directory at or above each report inside the workspace (the workspace root when no report is inside), never above
+    the workspace. A `.git` file (worktree) → unknown. `HEAD` is a SHA, or `ref: refs/...` (no `..`) resolved from the
+    loose ref, then `packed-refs`. Reads are bounded; the value must match `COMMIT_SHA_REGEX`. Different HEADs across
+    checkouts → unknown. No `GITHUB_WORKSPACE` → unknown.
+  - Why `HEAD` from `.git` files: not `GITHUB_SHA` (the merge commit under `ref: head.sha`); not `git rev-parse` (needs
+    a git binary, "dubious ownership" in containers, runs a binary against a PR-controlled config). Nothing from the
+    checkout is executed; only full SHAs read from it are used.
+  - Comparison (`align_with_built_commit`, `GitHub.get_commit` → `BuiltCommit(parents, changed_lines)`, one
+    `GET /repos/{repo}/commits/{sha}`, paged, at most `PR_FILES_CAP` files):
+    - built == PR head → PR lines, head links, no commit request.
+    - "The PR's merge" (`_is_pr_merge`) = `parents[1]` == head AND built is `GITHUB_SHA` of an event for this
+      PR (`is_event_for_pr`), or the API's current `merge_commit_sha` (asked only otherwise, e.g. a `refs/pull/N/merge`
+      checkout, or `pr-number` of another PR: PRs into different bases can share one head). The parent alone
+      also matches a merge of the head into another branch. The event's `base.sha` is no evidence: the base moves.
+    - built is the PR's merge and every file's lines equal the PR's → PR lines, head links.
+    - same merge, lines differ → merge commit's lines for the changed files, links to the merge commit (`link_sha`).
+    - built unknown → PR lines, head links, one job-log line (`logger.warning`). Same when the head is unknown.
+    - built known but not head, not its merge, or its files unreadable → all changed lines `None`, one
+      `::warning::`, head links. The `changed-lines` gate then does not apply. `PullRequestFiles.lines_skipped` marks
+      it: the per-file excluded warning is not printed, and the comment's excluded-files note names this cause.
+    - Limit: without `pr-number` the head comes from the event payload, while `/pulls/{n}/files` is live, so a push
+      during the run can pair newer PR lines with a built commit that equals the event's head.
+  - Filenames come from `GET /pulls/{n}/files` and only the lines from the built commit: filenames define the
+    changed-files coverage, `skip-unchanged` and the baseline Δ, and a merge diff can drop files the base already has.
+    A PR file missing from the commit's file list → `None` (unknown), not "no lines".
+  - Tests: integration tests must set `GITHUB_WORKSPACE` and a fake `.git/HEAD` themselves to reach this path (see
+    Conventions).
+- `PRCommentGenerator.link_sha` is a callable attribute: `run()` sets it to the built-commit lookup (default
+  `ActionInputs.get_head_sha`). `PRCommentGenerator._blob_base` is a cached property, resolved on first use from
+  `link_sha()`. The head lookup is memoized per run and shared with `align_with_built_commit`: at most one API call
+  and one unknown-head warning per run, which can happen with no range rendered.
 - `GitHub.get_pr_files()` (`utils/github.py`) returns `PullRequestFiles` (`model/pull_request_files.py`):
   `filenames` keeps every file, removed ones included, because the baseline reports go through the same
   `JaCoCoReportParser` and dropping removed files would change the baseline changed-files Δ. `changed_lines`

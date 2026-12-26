@@ -145,6 +145,18 @@ How the comment shows changed lines (files left out and their warning, the `—`
 and the absence of a Δ column) is in
 [comment-level](docs/inputs/comment-level.md#changed-lines-in-the-comment).
 
+### Which commit the line numbers come from
+
+Changed lines cover the whole PR. Their line numbers are those of the commit checked out in the job, so they match the
+JaCoCo report. The default `actions/checkout` and `ref: ${{ github.event.pull_request.head.sha }}` both work.
+
+- If the merge commit's line numbers differ from the PR's (the base branch moved), the uncovered-line links point at the
+  merge commit. They may stop working after the PR closes.
+- If the checked-out commit is neither the PR head nor its merge commit, or GitHub cannot return its files, changed
+  lines are skipped with a warning and the `changed-lines` gate is not applied.
+- Without a checkout in the job, the PR head is assumed. On a self-hosted runner, clean the workspace first, so a
+  checkout left by an earlier job is not used.
+
 ### Action Inputs
 
 Input values are passed to the action exactly as written: `$VAR`, `$(…)` and backticks are not expanded by the shell. To use a runner value or environment variable, write an expression such as `${{ github.workspace }}` or `${{ env.MY_VAR }}`. This changed in v3.4.0; see [section 8 of the migration guide](docs/v2-v3-migration-guide.md#8-input-values--no-longer-shell-expanded).
