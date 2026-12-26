@@ -1230,6 +1230,29 @@ def test_pull_request_merge_sha_reads_the_pr_from_the_api(mocker: MockerFixture,
     assert send_request.call_args.args[1].endswith("/pulls/7")
 
 
+@pytest.mark.parametrize(
+    "payload, expected",
+    [
+        ('{"pull_request": {"number": 7}}', True),
+        ('{"pull_request": {"number": 8}}', False),
+        ("[]", False),
+        ("{", False),
+    ],
+)
+def test_is_event_for_pr_compares_the_event_pr_number(tmp_path, monkeypatch, payload, expected):
+    event = tmp_path / "event.json"
+    event.write_text(payload, encoding="utf-8")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+
+    assert GitHub("fake_token").is_event_for_pr(7) is expected
+
+
+def test_is_event_for_pr_is_false_without_event_path(monkeypatch):
+    monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+
+    assert GitHub("fake_token").is_event_for_pr(7) is False
+
+
 def test_pull_request_merge_sha_is_none_when_the_request_fails(mocker: MockerFixture):
     github = GitHub("fake_token")
     mocker.patch.object(github, "send_request", return_value=None)

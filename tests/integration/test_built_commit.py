@@ -99,12 +99,14 @@ def _run(
     commit: BuiltCommit | None = None,
     head_sha: str | None = _HEAD_SHA,
     pr_merge_sha: str | None = None,
+    event_pr_number: int = 1,
     **overrides: str,
 ) -> _Run:
     """
     Run the action on the reports under `reports`. GITHUB_WORKSPACE is `workspace` (unset when None). The built
     commit answers `commit` (None: unreadable). GITHUB_SHA is the merge commit, as on a pull_request event, unless
-    overridden; `pr_merge_sha` is the merge commit the API names for the PR.
+    overridden; `pr_merge_sha` is the merge commit the API names for the PR. The event is for
+    PR `event_pr_number`; the run is for PR 1.
     """
     bodies = mock_github_offline(mocker, [_PR_FILE], {_PR_FILE: _PR_LINES})
     head_mock = mocker.patch.object(GitHub, "get_pull_request_head_sha", return_value=head_sha)
@@ -112,7 +114,18 @@ def _run(
     mocker.patch.object(GitHub, "get_pull_request_merge_sha", return_value=pr_merge_sha, create=True)
     outputs = _record_outputs(mocker, "set_action_output")
 
-    env = make_env_base(**{"INPUT_PATHS": str(reports / "**" / "jacoco.xml"), "GITHUB_SHA": _MERGE_SHA, **overrides})
+    event = reports.parent / "event.json"
+    event.write_text(
+        json.dumps({"pull_request": {"number": event_pr_number, "head": {"sha": _HEAD_SHA}}}), encoding="utf-8"
+    )
+    env = make_env_base(
+        **{
+            "GITHUB_EVENT_PATH": str(event),
+            "INPUT_PATHS": str(reports / "**" / "jacoco.xml"),
+            "GITHUB_SHA": _MERGE_SHA,
+            **overrides,
+        }
+    )
     if workspace is not None:
         env["GITHUB_WORKSPACE"] = str(workspace)
     result = capture_run(env)
@@ -210,6 +223,18 @@ def test_merge_of_the_head_into_another_branch_skips_changed_lines(mocker: Mocke
         pr_merge_sha=_OTHER_BRANCH_SHA,
         GITHUB_SHA="4444444444444444444444444444444444444444",
     )
+
+    assert run.result.exit_code == 0, run.result.stdout
+    assert "neither the head of PR #1 nor its merge commit" in run.result.stdout
+    assert run.outputs["coverage-changed-lines"] == ""
+
+
+def test_merge_commit_of_another_pr_with_the_same_head_is_not_used(mocker: MockerFixture, tmp_path: Path) -> None:
+    """pr-number selects PR 1, the event is PR 2 of the same head into another base: GITHUB_SHA is PR 2's merge."""
+    workspace = _workspace(tmp_path / "ws", head=_MERGE_SHA)
+    commit = BuiltCommit(parents=_MERGE_PARENTS, changed_lines={_PR_FILE: _SHIFTED_LINES})
+
+    run = _run(mocker, workspace, workspace, commit, pr_merge_sha=_OTHER_BRANCH_SHA, event_pr_number=2)
 
     assert run.result.exit_code == 0, run.result.stdout
     assert "neither the head of PR #1 nor its merge commit" in run.result.stdout

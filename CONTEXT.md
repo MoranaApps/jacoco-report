@@ -653,8 +653,9 @@ service is needed.
   - Comparison (`align_with_built_commit`, `GitHub.get_commit` → `BuiltCommit(parents, changed_lines)`, one
     `GET /repos/{repo}/commits/{sha}`, paged, at most `PR_FILES_CAP` files):
     - built == PR head → PR lines, head links, no commit request.
-    - "The PR's merge" (`_is_pr_merge`) = `parents[1]` == head AND built is `GITHUB_SHA` or the API's current
-      `merge_commit_sha` (asked only when it is not `GITHUB_SHA`, e.g. a `refs/pull/N/merge` checkout). The parent alone
+    - "The PR's merge" (`_is_pr_merge`) = `parents[1]` == head AND built is `GITHUB_SHA` of an event for this
+      PR (`is_event_for_pr`), or the API's current `merge_commit_sha` (asked only otherwise, e.g. a `refs/pull/N/merge`
+      checkout, or `pr-number` of another PR: PRs into different bases can share one head). The parent alone
       also matches a merge of the head into another branch. The event's `base.sha` is no evidence: the base moves.
     - built is the PR's merge and every file's lines equal the PR's → PR lines, head links.
     - same merge, lines differ → merge commit's lines for the changed files, links to the merge commit (`link_sha`).

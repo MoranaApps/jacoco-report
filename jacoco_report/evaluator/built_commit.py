@@ -51,11 +51,12 @@ def _is_pr_merge(gh: GitHub, pr_number: int, built: str, commit: BuiltCommit, he
     Whether the built commit is the merge commit GitHub made for the pull request.
 
     The second parent alone is not enough: the head can also be merged into another branch, whose changes would then
-    count as the PR's. GITHUB_SHA is the run's merge commit; the API is asked only for a checkout of another one.
+    count as the PR's. GITHUB_SHA is the merge commit of the event's PR, so it is proof only when the run is for
+    that PR. Otherwise the API names the PR's merge commit.
     """
     if len(commit.parents) != 2 or commit.parents[1].lower() != head_sha.lower():
         return False
-    if built == os.getenv(GITHUB_SHA, "").lower():
+    if built == os.getenv(GITHUB_SHA, "").lower() and gh.is_event_for_pr(pr_number):
         return True
     return built == (gh.get_pull_request_merge_sha(pr_number) or "").lower()
 
