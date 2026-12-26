@@ -120,3 +120,8 @@ def test_loose_ref_takes_precedence_over_a_stale_packed_ref(workspace):
     (git_dir / "refs" / "heads" / "feature").write_text(SHA + "\n", encoding="utf-8")
     (git_dir / "packed-refs").write_text(f"{OTHER_SHA} {REF}\n", encoding="utf-8")
     assert read_built_commit([_report(workspace)], str(workspace)) == SHA
+
+
+def test_ref_with_a_nul_character_returns_none(workspace):
+    _make_git_dir(workspace, "ref: refs/heads/bad\x00name")
+    assert read_built_commit([_report(workspace)], str(workspace)) is None

@@ -9,9 +9,9 @@ from functools import cache
 from typing import Optional
 
 from jacoco_report.action_inputs import ActionInputs
-from jacoco_report.model.pull_request_files import PullRequestFiles
+from jacoco_report.model.pull_request_files import BuiltCommit, PullRequestFiles
 from jacoco_report.utils.checkout import read_built_commit
-from jacoco_report.utils.constants import GITHUB_WORKSPACE
+from jacoco_report.utils.constants import GITHUB_SHA, GITHUB_WORKSPACE
 from jacoco_report.utils.gh_action import print_action_warning
 from jacoco_report.utils.github import GitHub
 
@@ -44,6 +44,20 @@ def _unknown_lines(pr_files: PullRequestFiles) -> PullRequestFiles:
     return PullRequestFiles(
         filenames=pr_files.filenames, changed_lines=dict.fromkeys(pr_files.changed_lines), lines_skipped=True
     )
+
+
+def _is_pr_merge(gh: GitHub, pr_number: int, built: str, commit: BuiltCommit, head_sha: str) -> bool:
+    """
+    Whether the built commit is the merge commit GitHub made for the pull request.
+
+    The second parent alone is not enough: the head can also be merged into another branch, whose changes would then
+    count as the PR's. GITHUB_SHA is the run's merge commit; the API is asked only for a checkout of another one.
+    """
+    if len(commit.parents) != 2 or commit.parents[1].lower() != head_sha.lower():
+        return False
+    if built == os.getenv(GITHUB_SHA, "").lower():
+        return True
+    return built == (gh.get_pull_request_merge_sha(pr_number) or "").lower()
 
 
 def align_with_built_commit(
@@ -92,10 +106,11 @@ def align_with_built_commit(
     commit = gh.get_commit(built)
     if commit is None:
         print_action_warning(
-            f"Changed lines are not computed: the files of the checked-out commit {short} could not be read from GitHub."
+            f"Changed lines are not computed: the files of the checked-out commit {short} "
+            "could not be read from GitHub."
         )
         return _unknown_lines(pr_files), head
-    if len(commit.parents) != 2 or commit.parents[1].lower() != head_sha.lower():
+    if not _is_pr_merge(gh, pr_number, built, commit, head_sha):
         print_action_warning(
             f"Changed lines are not computed: the checked-out commit {short} is neither the head of PR #{pr_number} "
             "nor its merge commit."

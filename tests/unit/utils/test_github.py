@@ -1214,3 +1214,24 @@ def test_get_commit_uses_custom_api_url(mocker: MockerFixture, monkeypatch):
     github.get_commit("c" * 40)
 
     assert mock_send.call_args.args[1] == "https://ghes.example.com/api/v3/repos/fake_repo/commits/" + "c" * 40
+
+
+@pytest.mark.parametrize(
+    "payload, expected",
+    [({"merge_commit_sha": _HEAD_SHA}, _HEAD_SHA), ({"merge_commit_sha": None}, None), ({}, None), ([], None)],
+)
+def test_pull_request_merge_sha_reads_the_pr_from_the_api(mocker: MockerFixture, payload, expected):
+    github = GitHub("fake_token")
+    response = mocker.Mock()
+    response.json.return_value = payload
+    send_request = mocker.patch.object(github, "send_request", return_value=response)
+
+    assert github.get_pull_request_merge_sha(7) == expected
+    assert send_request.call_args.args[1].endswith("/pulls/7")
+
+
+def test_pull_request_merge_sha_is_none_when_the_request_fails(mocker: MockerFixture):
+    github = GitHub("fake_token")
+    mocker.patch.object(github, "send_request", return_value=None)
+
+    assert github.get_pull_request_merge_sha(7) is None

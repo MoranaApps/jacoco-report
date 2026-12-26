@@ -304,6 +304,23 @@ class GitHub:
 
         return BuiltCommit(parents=parents, changed_lines=changed_lines)
 
+    def _get_pull_request(self, pr_number: int) -> dict[str, Any]:
+        """Gets the pull request from the API; empty when it could not be read or is not a JSON object."""
+        repo = os.getenv("GITHUB_REPOSITORY")
+        api_url = f"{self.__gh_url}/repos/{repo}/pulls/{pr_number}"
+        logger.debug("GitHub - URL: %s", api_url)
+
+        response = self.send_request("GET", api_url)
+        if response is None:
+            logger.debug("Failed to get the pull request %s.", pr_number)
+            return {}
+        try:
+            pull_request = response.json()
+        except ValueError:
+            logger.debug("The pull request %s response is not JSON.", pr_number)
+            return {}
+        return pull_request if isinstance(pull_request, dict) else {}
+
     def get_pull_request_head_sha(self, pr_number: int) -> Optional[str]:
         """
         Gets the head commit SHA of the pull request from the API (pull_request.head.sha).
@@ -314,21 +331,21 @@ class GitHub:
         Returns:
             Optional[str]: The head SHA as sent by GitHub (not validated), or None if it could not be read.
         """
-        repo = os.getenv("GITHUB_REPOSITORY")
-        api_url = f"{self.__gh_url}/repos/{repo}/pulls/{pr_number}"
-        logger.debug("GitHub - URL: %s", api_url)
-
-        response = self.send_request("GET", api_url)
-        if response is None:
-            logger.debug("Failed to get the pull request %s.", pr_number)
-            return None
-        try:
-            pull_request = response.json()
-        except ValueError:
-            logger.debug("The pull request %s response is not JSON.", pr_number)
-            return None
-        head = pull_request.get("head") if isinstance(pull_request, dict) else None
+        head = self._get_pull_request(pr_number).get("head")
         sha = head.get("sha") if isinstance(head, dict) else None
+        return sha if isinstance(sha, str) else None
+
+    def get_pull_request_merge_sha(self, pr_number: int) -> Optional[str]:
+        """
+        Gets the merge commit SHA GitHub currently has for the pull request (merge_commit_sha).
+
+        Parameters:
+            pr_number (int): The PR number.
+
+        Returns:
+            Optional[str]: The SHA as sent by GitHub (not validated), or None when it has none or it could not be read.
+        """
+        sha = self._get_pull_request(pr_number).get("merge_commit_sha")
         return sha if isinstance(sha, str) else None
 
     def get_head_sha_from_event(self) -> Optional[str]:

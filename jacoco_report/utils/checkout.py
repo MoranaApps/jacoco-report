@@ -23,7 +23,7 @@ def _read_bounded_text(path: str, limit: int) -> Optional[str]:
     try:
         with open(path, "rb") as f:
             data = f.read(limit + 1)
-    except OSError:
+    except (OSError, ValueError):  # ValueError: a NUL character in the path, which comes from HEAD
         return None
     if len(data) > limit:
         return None

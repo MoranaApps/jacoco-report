@@ -98,18 +98,21 @@ def _run(
     workspace: Path | None,
     commit: BuiltCommit | None = None,
     head_sha: str | None = _HEAD_SHA,
+    pr_merge_sha: str | None = None,
     **overrides: str,
 ) -> _Run:
     """
     Run the action on the reports under `reports`. GITHUB_WORKSPACE is `workspace` (unset when None). The built
-    commit answers `commit` (None: unreadable).
+    commit answers `commit` (None: unreadable). GITHUB_SHA is the merge commit, as on a pull_request event, unless
+    overridden; `pr_merge_sha` is the merge commit the API names for the PR.
     """
     bodies = mock_github_offline(mocker, [_PR_FILE], {_PR_FILE: _PR_LINES})
     head_mock = mocker.patch.object(GitHub, "get_pull_request_head_sha", return_value=head_sha)
     commit_mock = mocker.patch.object(GitHub, "get_commit", return_value=commit)
+    mocker.patch.object(GitHub, "get_pull_request_merge_sha", return_value=pr_merge_sha, create=True)
     outputs = _record_outputs(mocker, "set_action_output")
 
-    env = make_env_base(**{"INPUT_PATHS": str(reports / "**" / "jacoco.xml"), **overrides})
+    env = make_env_base(**{"INPUT_PATHS": str(reports / "**" / "jacoco.xml"), "GITHUB_SHA": _MERGE_SHA, **overrides})
     if workspace is not None:
         env["GITHUB_WORKSPACE"] = str(workspace)
     result = capture_run(env)
@@ -192,6 +195,36 @@ def test_skipped_changed_lines_give_one_warning_and_the_real_reason(
     assert "no patch from GitHub" not in run.body
     assert "the checked-out commit could not be matched to this pull request" in run.body
     assert _PR_FILE in run.body
+
+
+def test_merge_of_the_head_into_another_branch_skips_changed_lines(mocker: MockerFixture, tmp_path: Path) -> None:
+    """A merge of the PR head that GitHub did not make for this PR can hold other branches' changes: it is not used."""
+    workspace = _workspace(tmp_path / "ws", head=_MERGE_SHA)
+    commit = BuiltCommit(parents=_MERGE_PARENTS, changed_lines={_PR_FILE: _SHIFTED_LINES})
+
+    run = _run(
+        mocker,
+        workspace,
+        workspace,
+        commit,
+        pr_merge_sha=_OTHER_BRANCH_SHA,
+        GITHUB_SHA="4444444444444444444444444444444444444444",
+    )
+
+    assert run.result.exit_code == 0, run.result.stdout
+    assert "neither the head of PR #1 nor its merge commit" in run.result.stdout
+    assert run.outputs["coverage-changed-lines"] == ""
+
+
+def test_merge_commit_named_by_the_api_is_used(mocker: MockerFixture, tmp_path: Path) -> None:
+    """A checkout of refs/pull/N/merge can be newer than GITHUB_SHA; the PR's merge commit from the API proves it."""
+    workspace = _workspace(tmp_path / "ws", head=_MERGE_SHA)
+    commit = BuiltCommit(parents=_MERGE_PARENTS, changed_lines={_PR_FILE: _SHIFTED_LINES})
+
+    run = _run(mocker, workspace, workspace, commit, pr_merge_sha=_MERGE_SHA, GITHUB_SHA=_OTHER_BRANCH_SHA)
+
+    assert float(run.outputs["coverage-changed-lines"]) == 0.0
+    assert "[L15]" in run.body
 
 
 def test_unknown_head_keeps_the_pr_lines_and_logs_it(mocker: MockerFixture, tmp_path: Path) -> None:

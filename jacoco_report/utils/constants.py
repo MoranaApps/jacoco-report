@@ -57,6 +57,8 @@ CHANGED_LINES_METRICS = frozenset({"instruction", "branch", "line"})
 GITHUB_RUN_ID = "GITHUB_RUN_ID"
 # The checkout root of the run (the reports and the .git directory of the built commit are read from it)
 GITHUB_WORKSPACE = "GITHUB_WORKSPACE"
+# On pull_request events the merge commit GitHub made for the PR, whatever commit the job checked out
+GITHUB_SHA = "GITHUB_SHA"
 # GITHUB_ACTION_REF is empty in composite action steps (actions/runner#2473), so the ref is parsed from this path
 GITHUB_ACTION_PATH = "GITHUB_ACTION_PATH"
 # GitHub Enterprise Server: runner default variables (not action inputs); the defaults are local-run/test fallbacks

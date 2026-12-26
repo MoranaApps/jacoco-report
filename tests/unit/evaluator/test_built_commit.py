@@ -20,10 +20,11 @@ _MERGE_SHA = "1111111111111111111111111111111111111111"
 
 @pytest.fixture
 def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A checkout whose HEAD is the merge commit, set as GITHUB_WORKSPACE."""
+    """A checkout whose HEAD is the merge commit, set as GITHUB_WORKSPACE; GITHUB_SHA names it too."""
     (tmp_path / ".git").mkdir()
     (tmp_path / ".git" / "HEAD").write_text(_MERGE_SHA + "\n", encoding="utf-8")
     monkeypatch.setenv("GITHUB_WORKSPACE", str(tmp_path))
+    monkeypatch.setenv("GITHUB_SHA", _MERGE_SHA)
     return tmp_path
 
 

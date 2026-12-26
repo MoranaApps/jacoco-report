@@ -202,6 +202,8 @@ service is needed.
   var before a run, so a test without `INPUT_PR_NUMBER` must set `GITHUB_EVENT_PATH` itself (a file with
   `pull_request.head.sha`); otherwise its head commit is unknown. The same holds for `GITHUB_WORKSPACE`: a test that
   needs the built commit sets it to a tmp workspace with a fake `.git` (`HEAD` file), else the built commit is unknown.
+  Unit tests get the same from the autouse fixture `no_runner_workspace` (`tests/unit/conftest.py`): on CI the runner's
+  `GITHUB_WORKSPACE` would make `run()` read the real checkout and call the commits API.
 - Changed-lines test traps: a test that does not care about changed lines uses `ALL_LINES` (`tests/conftest.py`) or an
   explicit executable line. Known changed lines with `frozenset()`, or with `lines={}`, mean "not measured", so the
   file leaves the changed-files checks. New fixture reports go under `tests/integration/fixtures/`, never under
@@ -637,7 +639,7 @@ service is needed.
   `GitHub.get_head_sha_from_event` (`pull_request.head.sha` in `GITHUB_EVENT_PATH`). Only a value that fully matches
   `COMMIT_SHA_REGEX` is used; otherwise `get_head_sha` logs its one `logger.warning` and the ranges are plain text, the
   run's result unchanged. The two lookups log their own failures at `debug`; a failed API call also logs
-  `send_request`'s `error` line. `GITHUB_SHA` is never read: on `pull_request` events it is the merge
+  `send_request`'s `error` line. `GITHUB_SHA` is not a source for it: on `pull_request` events it is the merge
   commit, not the head commit.
 - Built commit (the commit the JaCoCo reports were built from; source of changed lines and of the link SHA):
   - Read by `read_built_commit(report_paths, GITHUB_WORKSPACE)` (`utils/checkout.py`): `HEAD` of the nearest `.git`
@@ -651,7 +653,10 @@ service is needed.
   - Comparison (`align_with_built_commit`, `GitHub.get_commit` → `BuiltCommit(parents, changed_lines)`, one
     `GET /repos/{repo}/commits/{sha}`, paged, at most `PR_FILES_CAP` files):
     - built == PR head → PR lines, head links, no commit request.
-    - built is a merge with `parents[1]` == head and every file's lines equal the PR's → PR lines, head links.
+    - "The PR's merge" (`_is_pr_merge`) = `parents[1]` == head AND built is `GITHUB_SHA` or the API's current
+      `merge_commit_sha` (asked only when it is not `GITHUB_SHA`, e.g. a `refs/pull/N/merge` checkout). The parent alone
+      also matches a merge of the head into another branch. The event's `base.sha` is no evidence: the base moves.
+    - built is the PR's merge and every file's lines equal the PR's → PR lines, head links.
     - same merge, lines differ → merge commit's lines for the changed files, links to the merge commit (`link_sha`).
     - built unknown → PR lines, head links, one job-log line (`logger.warning`). Same when the head is unknown.
     - built known but not head, not its merge, or its files unreadable → all changed lines `None`, one
