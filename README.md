@@ -73,7 +73,7 @@ jobs:
       issues: write
       pull-requests: read
     steps:
-      # Changed lines are taken from the commit checked out here, so they match the JaCoCo line numbers
+      # Changed lines cover the whole PR; their line numbers match the code checked out here
       - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7
@@ -146,10 +146,11 @@ How the comment shows changed lines (files left out and their warning, the `—`
 and the absence of a Δ column) is in
 [comment-level](docs/inputs/comment-level.md#changed-lines-in-the-comment).
 
-### Which commit the changed lines come from
+### Which commit the line numbers come from
 
-The JaCoCo line numbers belong to the commit the job built, so the changed lines are taken from that commit too: the
-commit checked out in the job. The default `actions/checkout` (the PR's merge commit) and
+Changed lines always cover the whole PR: the combined changes of all its commits, not only the last one. Only their
+line numbers depend on one commit. JaCoCo numbers the lines of the code the job built, so the action numbers the
+changed lines by the commit checked out in the job. The default `actions/checkout` (the PR's merge commit) and
 `ref: ${{ github.event.pull_request.head.sha }}` (the PR head) both work with no change.
 
 - The commit is read from the checkout's `.git` files, next to the reports. Without a checkout in the same job, the
@@ -161,8 +162,8 @@ commit checked out in the job. The default `actions/checkout` (the PR's merge co
 - When the checked-out commit is the PR head, or its merge commit with the same changed lines, the PR's numbers are
   used and the links point at the PR head.
 - When the base branch moved above the PR's changes, the merge commit's line numbers can differ. Then the changed
-  lines and ranges use the merge commit, and the uncovered-line links point at that merge commit. Those links may stop
-  working after the PR closes.
+  lines and ranges use the merge commit's line numbers, and the uncovered-line links point at that merge commit.
+  Those links may stop working after the PR closes.
 - When the checked-out commit is neither the PR head nor its merge commit (for example, a local commit was added, or
   the PR got a push after the checkout and `pr-number` is set), or GitHub cannot return its files, the changed lines
   are skipped. The job log gets one warning, with `<sha>` as the first 7 characters of the checked-out commit:

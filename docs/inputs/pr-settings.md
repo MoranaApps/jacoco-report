@@ -30,7 +30,7 @@ See [report-target.md](report-target.md).
   number. The log then ends with `Not a pull request event. Ending run of Jacoco Report.`, and the line before it
   names the cause (for example `'pr-number' input 'abc' is not a valid integer.`).
   The changed-file list and the comment both come from the PR this number names. With the input set, the PR head
-  (used for the changed lines and the links, see [README](../../README.md#which-commit-the-changed-lines-come-from))
+  (used for the changed lines and the links, see [README](../../README.md#which-commit-the-line-numbers-come-from))
   comes from one `GET /repos/{repo}/pulls/{n}` call per run at most; with it empty, from the event payload.
 - `title` — changing the title mid-project creates a new comment; the old one is orphaned unless
   manually deleted.

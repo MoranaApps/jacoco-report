@@ -363,7 +363,8 @@ service is needed.
 
 ## Key decisions
 
-- Changed lines follow the built commit (checkout `HEAD`), not the PR head, because JaCoCo's line numbers come from it
+- Changed lines cover the whole PR (the merge commit's first-parent diff, or the PR files list). Their line numbers
+  follow the built commit (checkout `HEAD`), not the PR head, because JaCoCo's line numbers come from it
   (see Built commit). Rejected: a `ref:` change required from callers, and turning changed lines off whenever the base
   moves (it moves often). Links to a merge commit are used only when its line numbers differ.
 - `global-thresholds` and `report-thresholds-default`/group thresholds are intentionally two separate
