@@ -155,7 +155,8 @@ comment-level: 'failed-or-changed'
 
 ## Changed lines in the comment
 
-Changed lines are the lines a PR adds or modifies, taken from GitHub's patch of each file. Their coverage uses the
+Changed lines are the lines a PR adds or modifies, taken from GitHub's patch of each file in the commit that was built
+(see [README](../../README.md#which-commit-the-changed-lines-come-from)). Their coverage uses the
 selected `metric`; only some metric values have changed-lines coverage
 (see [metric.md](metric.md)). JaCoCo has no entry for blank lines, comments and declarations, and often none for
 continuation lines of multi-line statements, so those lines are not counted.
@@ -167,12 +168,15 @@ continuation lines of multi-line statements, so those lines are not counted.
   `—` when nothing is measurable. Groups and reports have no threshold for it.
 - **Uncovered lines** column (changed-files table, right after **Changed lines**): the changed lines that lower the
   file's changed-lines coverage, as ranges such as `L10–L14, L31`. Two uncovered lines join one range only when every
-  line between them has no JaCoCo entry. Each range links to that file at the PR's head commit. Up to 10 ranges per
-  file are listed, then `+N more`. Empty when every changed line is covered; `—` when the file is not measurable.
-- If the head commit is unknown, the ranges are plain text and the job log has a warning.
+  line between them has no JaCoCo entry. Each range links to that file at the commit the changed lines come from. Up
+  to 10 ranges per file are listed, then `+N more`. Empty when every changed line is covered; `—` when the file is not
+  measurable.
+- If the PR head commit is unknown, the ranges are plain text and the job log has a warning.
 - **Changed-lines warning** (detail tables; not at `minimal`): lists the changed files left out of the changed-lines
   coverage, because GitHub gave no patch for them (for example, a very large diff) or the JaCoCo report has no line
   data for them. Their **Changed lines** cell is `—`. The job log warns once per run and names the first five files.
+  When the run [skips changed lines](../../README.md#which-commit-the-changed-lines-come-from), the list gives that
+  reason instead, and the job log names the checked-out commit, not the files.
 - With `baseline-paths`, changed lines have no Δ: the Changed Lines row shows `—` in the Δ column.
 
 ---

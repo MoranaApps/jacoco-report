@@ -10,6 +10,7 @@ from typing import Collection, Optional
 from jacoco_report.action_inputs import ActionInputs
 from jacoco_report.evaluator.baseline_comparison import BaselineComparison, CoverageDelta
 from jacoco_report.evaluator.baseline_verification import unverified_baseline_reason
+from jacoco_report.evaluator.built_commit import HeadLookup, align_with_built_commit, head_lookup
 from jacoco_report.evaluator.coverage_evaluator import CoverageEvaluator
 from jacoco_report.generator.pr_comment_generator import (
     SUMMARY_NO_COMMENT_INFO,
@@ -18,6 +19,7 @@ from jacoco_report.generator.pr_comment_generator import (
 )
 from jacoco_report.model.changed_lines_coverage import changed_lines_passed
 from jacoco_report.model.evaluated_report_coverage import EvaluatedReportCoverage
+from jacoco_report.model.pull_request_files import PullRequestFiles
 from jacoco_report.model.reached_thresholds import ReachedThresholds
 from jacoco_report.model.report_file_coverage import ReportFileCoverage
 from jacoco_report.model.report_group import ReportGroup
@@ -52,6 +54,9 @@ class JaCoCoReport:
         self.total_coverage_delta: Optional[CoverageDelta] = None
         # Whether the baseline matches baseline-sha; None when baseline-sha is not set.
         self.baseline_verified: Optional[bool] = None
+
+        # Whether changed lines are skipped for the whole run (a warning already names the built commit as the cause)
+        self.changed_lines_skipped: bool = False
 
         self.evaluated_coverage_reports: str = ""
         self.evaluated_coverage_groups: str = ""
@@ -104,9 +109,9 @@ class JaCoCoReport:
             self._mark_operational_failure()
             return
 
-        # get changed files in PR, with the lines each one adds or modifies
+        # get changed files in PR, with the lines each one adds or modifies, from the commit that was built
         logger.info("Getting changed files in PR.")
-        pr_files_result = gh.get_pr_files(pr_number)
+        pr_files_result, link_sha = self._pr_files_of_built_commit(gh, pr_number, report_groups, top_level_report_paths)
         if pr_files_result is None:
             logger.error("Failed to retrieve changed files from GitHub API. Ending run.")
             self.violations.append("Failed to retrieve changed files from GitHub API.")
@@ -174,7 +179,35 @@ class JaCoCoReport:
             ungrouped_reports,
             baseline_unverified=self.baseline_verified is False,
         )
+        generator.link_sha = link_sha
+        generator.changed_lines_skipped = self.changed_lines_skipped
         self._report_generator_result(generator)
+
+    def _pr_files_of_built_commit(
+        self,
+        gh: GitHub,
+        pr_number: int,
+        report_groups: list[ReportGroup],
+        top_level_report_paths: list[str],
+    ) -> tuple[Optional[PullRequestFiles], HeadLookup]:
+        """
+        Gets the PR's changed files, with the changed lines of the commit the JaCoCo reports were built from.
+
+        Returns (pr_files, link_sha): pr_files is None when GitHub's file list could not be read, and link_sha gives
+        the commit SHA the uncovered-line links point at.
+        """
+        head = head_lookup(gh, pr_number)
+        pr_files = gh.get_pr_files(pr_number)
+        if pr_files is None:
+            return None, head
+        report_paths = list(top_level_report_paths)
+        for group in report_groups:
+            report_paths.extend(
+                JaCoCoReportInputScanner(paths=group.paths, exclude_paths=ActionInputs.get_exclude_paths()).scan()
+            )
+        aligned, link_sha = align_with_built_commit(gh, pr_number, pr_files, report_paths, head)
+        self.changed_lines_skipped = aligned.lines_skipped
+        return aligned, link_sha
 
     @staticmethod
     def _report_generator_result(generator: PRCommentGenerator) -> None:
@@ -593,7 +626,8 @@ class JaCoCoReport:
         self.total_changed_files_coverage = evaluator.total_coverage_changed_files
         self.total_changed_files_coverage_passed = evaluator.total_coverage_changed_files_passed
         self.total_changed_lines_coverage = evaluator.total_coverage_changed_lines()
-        self._warn_changed_lines_excluded(evaluator)
+        if not self.changed_lines_skipped:
+            self._warn_changed_lines_excluded(evaluator)
         self._warn_not_measured_files(evaluator)
 
         baseline = BaselineComparison(evaluator, bs_evaluator)

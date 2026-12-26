@@ -29,9 +29,9 @@ See [report-target.md](report-target.md).
 - `pr-number` — the run fails when no valid number is found: the input is not an integer, or the event payload has no
   number. The log then ends with `Not a pull request event. Ending run of Jacoco Report.`, and the line before it
   names the cause (for example `'pr-number' input 'abc' is not a valid integer.`).
-  The changed-file list and the comment both come from the PR this number names. With the input set, the head commit
-  (for the uncovered-line links) comes from one `GET /repos/{repo}/pulls/{n}` call, made only when a range is shown;
-  with it empty, from the event payload.
+  The changed-file list and the comment both come from the PR this number names. With the input set, the PR head
+  (used for the changed lines and the links, see [README](../../README.md#which-commit-the-changed-lines-come-from))
+  comes from one `GET /repos/{repo}/pulls/{n}` call per run at most; with it empty, from the event payload.
 - `title` — changing the title mid-project creates a new comment; the old one is orphaned unless
   manually deleted.
 - `update-comment: true` — if the action can't read the PR's comments, it logs an error, emits a warning

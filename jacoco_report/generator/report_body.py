@@ -68,13 +68,21 @@ def code_span(text: str) -> str:
     return f"{fence}{padding}{text}{padding}{fence}"
 
 
-def excluded_files_note(paths: list[str]) -> str:
-    """The warning that names the changed files left out of the changed-lines coverage, one `- ` item per file."""
+def excluded_files_note(paths: list[str], lines_skipped: bool = False) -> str:
+    """
+    The warning that names the changed files left out of the changed-lines coverage, one `- ` item per file.
+
+    lines_skipped selects the reason: the whole run has no changed lines, instead of a cause per file.
+    """
+    reason = (
+        "the checked-out commit could not be matched to this pull request or read from GitHub. See the job log."
+        if lines_skipped
+        else "their changed lines are unknown (no patch from GitHub) or the JaCoCo report has no line data for them."
+    )
     items = "\n".join(f"- {code_span(path)}" for path in paths)
     return (
         f"<details><summary>⚠️ Warning: {len(paths)} changed file(s) not in changed-lines coverage</summary>\n\n"
-        "The following changed files are left out of the changed-lines coverage: their changed lines are unknown "
-        "(no patch from GitHub) or the JaCoCo report has no line data for them.\n"
+        f"The following changed files are left out of the changed-lines coverage: {reason}\n"
         f"{items}\n\n"
         "</details>"
     )

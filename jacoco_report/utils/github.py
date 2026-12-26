@@ -15,7 +15,7 @@ from urllib3.connectionpool import ConnectionPool
 from urllib3.response import BaseHTTPResponse
 from urllib3.util.retry import Retry
 
-from jacoco_report.model.pull_request_files import PullRequestFiles
+from jacoco_report.model.pull_request_files import BuiltCommit, PullRequestFiles
 from jacoco_report.utils.constants import (
     DEFAULT_GITHUB_API_URL,
     DEFAULT_GITHUB_SERVER_URL,
@@ -64,6 +64,20 @@ def _changed_lines_of(file_info: dict[str, Any]) -> Optional[frozenset[int]]:
     if file_info.get("changes") == 0:
         return frozenset()
     return None
+
+
+def _parent_shas_of(commit: dict[str, Any]) -> Optional[tuple[str, ...]]:
+    """Gets the parent SHAs of a commit as GitHub lists them, or None when the list is missing or malformed."""
+    parents = commit.get("parents")
+    if not isinstance(parents, list):
+        return None
+    shas: list[str] = []
+    for parent in parents:
+        sha = parent.get("sha") if isinstance(parent, dict) else None
+        if not isinstance(sha, str):
+            return None
+        shas.append(sha)
+    return tuple(shas)
 
 
 def _hint_for_http_error(http_err: requests.HTTPError) -> Optional[str]:
@@ -231,6 +245,64 @@ class GitHub:
                 PR_FILES_CAP,
             )
         return PullRequestFiles(filenames=filenames, changed_lines=changed_lines)
+
+    def get_commit(self, sha: str) -> Optional[BuiltCommit]:
+        """
+        Gets a commit with its parents and the lines its files change against the first parent.
+
+        Parameters:
+            sha (str): The full commit SHA.
+
+        Returns:
+            Optional[BuiltCommit]: The parents and changed lines, or None if any page could not be read or the
+            response has an unexpected shape. The file list stops at PR_FILES_CAP files, so a larger commit lacks
+            the files beyond it.
+        """
+        repo = os.getenv("GITHUB_REPOSITORY")
+        api_url = f"{self.__gh_url}/repos/{repo}/commits/{sha}"
+        logger.debug("GitHub - URL: %s", api_url)
+
+        per_page = 100  # Maximum GitHub allows
+        page = 1
+        parents: Optional[tuple[str, ...]] = None
+        changed_lines: dict[str, Optional[frozenset[int]]] = {}
+        files_read = 0
+
+        while True:
+            response = self.send_request("GET", api_url, params={"per_page": per_page, "page": page})
+            if response is None:
+                logger.error("Failed to get the commit %s.", sha)
+                return None
+            try:
+                commit = response.json()
+            except ValueError:
+                logger.error("Unexpected response format for the commit %s: body is not JSON.", sha)
+                return None
+            page_files = commit.get("files") if isinstance(commit, dict) else None
+            if not isinstance(page_files, list):
+                logger.error("Unexpected response format for the commit %s: no file list.", sha)
+                return None
+            if parents is None:
+                parents = _parent_shas_of(commit)
+                if parents is None:
+                    logger.error("Unexpected response format for the commit %s: no parent list.", sha)
+                    return None
+
+            for file_info in page_files:
+                if not isinstance(file_info, dict):
+                    logger.error("Unexpected response format for the commit %s: file entry is not an object.", sha)
+                    return None
+                filename = file_info.get("filename")
+                if not isinstance(filename, str) or not filename or file_info.get("status") == "removed":
+                    continue
+                changed_lines[filename] = _changed_lines_of(file_info)
+            files_read += len(page_files)
+
+            if not page_files or files_read >= PR_FILES_CAP or "next" not in response.links:
+                break
+            page += 1
+
+        return BuiltCommit(parents=parents, changed_lines=changed_lines)
 
     def get_pull_request_head_sha(self, pr_number: int) -> Optional[str]:
         """

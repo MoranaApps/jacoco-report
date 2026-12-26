@@ -178,6 +178,11 @@ class PRCommentGenerator:
         self.skip_report_names: frozenset[str] = skip_report_names
         self.ungrouped_reports: list[str] = ungrouped_reports or []
         self.baseline_unverified: bool = baseline_unverified
+        # The commit SHA the uncovered-line links point at; run() replaces it with the built commit's lookup when the
+        # changed lines come from it.
+        self.link_sha: Callable[[], Optional[str]] = lambda: ActionInputs.get_head_sha(gh, pr_number)
+        # Whether the run has no changed lines because of the built commit; set by run()
+        self.changed_lines_skipped: bool = False
         self.github_repository: str = ActionInputs.get_repository()
         self.github_server_url: str = get_server_url()
         # Set by generate(): whether the report reached the job summary, and the warning for the caller to print
@@ -188,12 +193,12 @@ class PRCommentGenerator:
     @cached_property
     def _blob_base(self) -> Optional[str]:
         """
-        The blob URL prefix of the PR's head commit, None when the head commit is unknown.
+        The blob URL prefix of the commit the changed lines were computed on, None when that commit is unknown.
 
         Resolved on first use, so a run with no uncovered line to link makes no API call, and the result (and
         the warning for an unknown head) is shared by the comment and the job summary.
         """
-        sha = ActionInputs.get_head_sha(self.gh, self.pr_number)
+        sha = self.link_sha()
         return None if sha is None else f"{self.github_server_url}/{self.github_repository}/blob/{sha}"
 
     def _file_uncovered_lines_cells(self, coverage: EvaluatedReportCoverage, file_key: str) -> list[str]:
@@ -350,7 +355,7 @@ class PRCommentGenerator:
         paths = sorted({key for report in reports.values() for key in report.changed_lines.excluded})
         if not paths:
             return ""
-        return excluded_files_note([_single_line(path) for path in paths])
+        return excluded_files_note([_single_line(path) for path in paths], self.changed_lines_skipped)
 
     def _get_ungrouped_reports_warning(self) -> str:
         """Build a warning section for reports not assigned to any group.

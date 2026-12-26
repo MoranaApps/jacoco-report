@@ -22,6 +22,7 @@ jobs:
       pull-requests: read
 
     steps:
+      # Changed lines are taken from the commit checked out here
       - name: Checkout
         uses: actions/checkout@v7
 

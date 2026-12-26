@@ -11,6 +11,7 @@ from urllib3.connectionpool import HTTPConnectionPool
 from urllib3.exceptions import ConnectTimeoutError, ProtocolError, ReadTimeoutError
 from urllib3.response import HTTPResponse
 
+from jacoco_report.model.pull_request_files import BuiltCommit
 from jacoco_report.utils.github import PR_FILES_CAP, GitHub, get_api_url, get_server_url
 
 # get_api_url / get_server_url (GitHub Enterprise Server: runner default variables, not action inputs)
@@ -1077,3 +1078,139 @@ def test_pull_request_head_sha_logs_a_non_json_response_at_debug_level(mocker: M
     assert logging.DEBUG in levels
     assert logging.WARNING not in levels
     assert logging.ERROR not in levels
+
+
+# get_commit
+
+
+def _commit_response(mocker: MockerFixture, body, has_next: bool = False):
+    response = mocker.Mock()
+    response.json.return_value = body
+    response.links = {"next": {"url": "next"}} if has_next else {}
+    return response
+
+
+def _commit_body(parents: list[str], files: list[dict]) -> dict:
+    return {"sha": "c" * 40, "parents": [{"sha": sha} for sha in parents], "files": files}
+
+
+PATCH_LINE_1 = "@@ -0,0 +1,1 @@\n+x\n"
+
+
+def test_get_commit_reads_parents_in_order(mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    body = _commit_body(["base" + "0" * 36, "head" + "0" * 36], [])
+    mocker.patch.object(GitHub, "send_request", return_value=_commit_response(mocker, body))
+
+    commit = GitHub("fake_token").get_commit("c" * 40)
+
+    assert commit == BuiltCommit(parents=("base" + "0" * 36, "head" + "0" * 36), changed_lines={})
+
+
+def test_get_commit_maps_patches_and_skips_removed_files(mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    files: list[dict] = [
+        {"filename": "a.py", "status": "modified", "patch": PATCH_LINE_1},
+        {"filename": "gone.py", "status": "removed", "patch": "@@ -1,1 +0,0 @@\n-x\n"},
+        {"filename": "b.py", "status": "modified", "changes": 3},
+    ]
+    mocker.patch.object(GitHub, "send_request", return_value=_commit_response(mocker, _commit_body([], files)))
+
+    commit = GitHub("fake_token").get_commit("c" * 40)
+
+    assert commit is not None
+    assert commit.changed_lines == {"a.py": frozenset({1}), "b.py": None}
+
+
+def test_get_commit_reads_every_page_and_takes_parents_from_the_first(mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    first = _commit_body(["base" + "0" * 36, "head" + "0" * 36], [{"filename": "a.py", "patch": PATCH_LINE_1}])
+    second = _commit_body([], [{"filename": "b.py", "patch": PATCH_LINE_1}])
+    mock_send = mocker.patch.object(
+        GitHub,
+        "send_request",
+        side_effect=[_commit_response(mocker, first, has_next=True), _commit_response(mocker, second)],
+    )
+
+    commit = GitHub("fake_token").get_commit("c" * 40)
+
+    assert commit is not None
+    assert commit.parents == ("base" + "0" * 36, "head" + "0" * 36)
+    assert commit.changed_lines == {"a.py": frozenset({1}), "b.py": frozenset({1})}
+    assert [c.kwargs["params"] for c in mock_send.call_args_list] == [
+        {"per_page": 100, "page": 1},
+        {"per_page": 100, "page": 2},
+    ]
+
+
+def test_get_commit_stops_reading_at_the_file_cap(mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+
+    def respond(method, url, params=None):
+        start = (params["page"] - 1) * 100
+        files = [{"filename": f"f{i}.py", "changes": 0} for i in range(start, start + 100)]
+        return _commit_response(mocker, _commit_body([], files), has_next=True)
+
+    mock_send = mocker.patch.object(GitHub, "send_request", side_effect=respond)
+
+    commit = GitHub("fake_token").get_commit("c" * 40)
+
+    assert commit is not None
+    assert len(commit.changed_lines) == PR_FILES_CAP
+    assert mock_send.call_count == PR_FILES_CAP // 100
+
+
+def test_get_commit_failure_on_a_later_page_returns_none(mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    first = _commit_body([], [{"filename": "a.py", "patch": PATCH_LINE_1}])
+    mocker.patch.object(
+        GitHub,
+        "send_request",
+        side_effect=[_commit_response(mocker, first, has_next=True), None],
+    )
+
+    assert GitHub("fake_token").get_commit("c" * 40) is None
+
+
+def test_get_commit_none_response_returns_none(mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    mocker.patch.object(GitHub, "send_request", return_value=None)
+
+    assert GitHub("fake_token").get_commit("c" * 40) is None
+
+
+def test_get_commit_non_json_body_returns_none(mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    response = mocker.Mock()
+    response.json.side_effect = ValueError("not json")
+    response.links = {}
+    mocker.patch.object(GitHub, "send_request", return_value=response)
+
+    assert GitHub("fake_token").get_commit("c" * 40) is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(["not", "an", "object"], id="not-an-object"),
+        pytest.param({"parents": [{"sha": "a" * 40}]}, id="files-missing"),
+        pytest.param({"parents": "a" * 40, "files": []}, id="parents-not-a-list"),
+        pytest.param({"parents": [{"name": "x"}], "files": []}, id="parent-without-sha"),
+        pytest.param({"parents": [], "files": ["a.py"]}, id="file-entry-not-an-object"),
+    ],
+)
+def test_get_commit_wrong_shape_returns_none(body, mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    mocker.patch.object(GitHub, "send_request", return_value=_commit_response(mocker, body))
+
+    assert GitHub("fake_token").get_commit("c" * 40) is None
+
+
+def test_get_commit_uses_custom_api_url(mocker: MockerFixture, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake_repo")
+    mock_send = mocker.patch.object(GitHub, "send_request", return_value=None)
+    github = GitHub("fake_token", api_url="https://ghes.example.com/api/v3")
+
+    github.get_commit("c" * 40)
+
+    assert mock_send.call_args.args[1] == "https://ghes.example.com/api/v3/repos/fake_repo/commits/" + "c" * 40

@@ -24,6 +24,8 @@ you evaluate and display all dimensions in the comment while only enforcing a su
   measured too.
 - Limit: JaCoCo often has no entry for the continuation lines of a multi-line statement, so an edit to only such a
   line can leave its file not measured.
+- The changed lines are the ones of the commit that was built, the same as the changed-lines coverage (see
+  [README](../../README.md#which-commit-the-changed-lines-come-from)).
 - Unknown changed lines or missing line data keep the whole-file check; for a `metric` with changed-lines coverage,
   the changed-lines warning names those files. Not-measured files get their own job-log warning, once per run,
   naming the first five such files, then `and N more`.
@@ -127,6 +129,8 @@ A float from 0 to 100, inclusive. Empty or whitespace-only means `0`. Other valu
 - Row display of the threshold and status: [comment-level.md](comment-level.md#changed-lines-in-the-comment).
 - With no measurable changed line, the check passes.
 - The step fails below the threshold only when `fail-on-threshold` has `changed-lines`.
+- Not applied when the changed lines are skipped (see
+  [README](../../README.md#which-commit-the-changed-lines-come-from)).
 - With `changed-lines` selected and a `metric` that has no changed-lines coverage (see [metric.md](metric.md)), the
   check is skipped and passes, and the step prints one `::notice::` that says so.
 - Groups and reports have no changed-lines threshold; see [report-groups.md](report-groups.md).
