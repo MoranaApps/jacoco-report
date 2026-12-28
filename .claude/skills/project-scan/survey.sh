@@ -114,7 +114,7 @@ contracts=$(grep -Ei '(^|/)(openapi|swagger|asyncapi)[^/]*\.(ya?ml|json)$|\.prot
 if [ -n "$contracts" ]; then printf '%s\n' "$contracts" | bullets; else echo "None found by name (API specs, protobuf, GraphQL or JSON schemas)."; fi
 
 section "Tests"
-tests=$(grep -E '(^|/)(test|tests|__tests__|spec|specs|e2e|it)/|(^|/)test_[^/]+\.py$|_test\.[a-z]+$|\.(test|spec)\.[a-z]+$|Tests?\.(java|kt|cs|swift|scala)$|Spec\.(scala|kt|groovy)$' "$list")
+tests=$(grep -E '(^|/)(test|tests|__tests__|spec|specs|e2e|it)/|(^|/)(test_[^/]+|tests)\.py$|_test\.[a-z]+$|\.(test|spec)\.[a-z]+$|Tests?\.(java|kt|cs|swift|scala)$|Spec\.(scala|kt|groovy)$' "$list")
 if [ -n "$tests" ]; then
   echo "$(printf '%s\n' "$tests" | wc -l | tr -d ' ') test files. Main locations:"
   echo
