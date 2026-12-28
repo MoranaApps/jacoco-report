@@ -73,7 +73,7 @@ fi
 } | awk '$1 == "file" && NF >= 4 { path = $3; for (i = 4; i < NF; i++) path = path " " $i; print path }' | sort -u > "$kit"
 
 # Changes that never require a CONTEXT.md update: docs, private notes, housekeeping files, tests, lock files.
-skip='(^|/)CONTEXT\.md$|^\.agd\.lock$|\.md$|^docs?/|^\.local_context/|(^|/)(LICENSE|COPYING|NOTICE|CHANGELOG|VERSION)[^/]*$|(^|/)\.(gitignore|gitattributes|editorconfig|mailmap)$|(^|/)(test|tests|__tests__|spec|specs|e2e)/|(^|/)test_[^/]+\.py$|_test\.[a-z]+$|\.(test|spec)\.[a-z]+$|Tests?\.(java|kt|cs|swift|scala)$|(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|uv\.lock|Cargo\.lock|go\.sum|Gemfile\.lock|composer\.lock)$'
+skip='(^|/)CONTEXT\.md$|^\.agd\.lock$|\.md$|^docs?/|^\.local_context/|(^|/)(LICENSE|COPYING|NOTICE|CHANGELOG|VERSION)[^/]*$|(^|/)\.(gitignore|gitattributes|editorconfig|mailmap)$|(^|/)(test|tests|__tests__|spec|specs|e2e)/|(^|/)(test_[^/]+|tests)\.py$|_test\.[a-z]+$|\.(test|spec)\.[a-z]+$|Tests?\.(java|kt|cs|swift|scala)$|(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|uv\.lock|Cargo\.lock|go\.sum|Gemfile\.lock|composer\.lock)$'
 
 # Dependency bumps (Renovate, Dependabot) change only versions, which no CONTEXT.md records. A manifest is
 # skipped when its removed and added lines match once versions and digests are masked; a new or removed

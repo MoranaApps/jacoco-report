@@ -1,22 +1,22 @@
 # Written by agd. Commit it, and don't edit it by hand.
 agd-lock 1
-source agentic-defaults https://github.com/Zejnilovic/agentic-defaults.git 0.7.0
-commit agentic-defaults aec73e7674011f5ba1e2d2c1ce1276eccccaa565
+source agentic-defaults https://github.com/Zejnilovic/agentic-defaults.git 0.8.0
+commit agentic-defaults af5727a71b65aa3e0106149cb24f2ae41011cd5e
 pack agentic-defaults copilot-hook
 pack agentic-defaults core
 pack agentic-defaults research
 file agentic-defaults .claude/agents/analyst.md 22d4c1c6db20b3957e50c9e232902fb7c1e02da1
-file agentic-defaults .claude/agents/architect.md bc9d927d29515672a1dd5ebcb6159a824ca40077
-file agentic-defaults .claude/agents/developer.md 3d36f202e02d0e0cd3e672e5339400681203f0e0
+file agentic-defaults .claude/agents/architect.md 0cbe3caa2f68ef02512af8b989f66f9234131de0
+file agentic-defaults .claude/agents/developer.md 4b66edcb28aef7bb052ead03cb4aa6e7c02f75c9
 file agentic-defaults .claude/agents/documenter.md 72e62423a3335764fe3654b859e5a483e6d9f3f1
 file agentic-defaults .claude/agents/research-collector.md 5d484509121945398e8324416c1cc95ffb95c72f
 file agentic-defaults .claude/agents/researcher.md b6b03e3968776a87b432c080b9777aa893c68cf4
-file agentic-defaults .claude/agents/reviewer.md fb0d5c546d685bfb43121af2efeb5137fed6073e
+file agentic-defaults .claude/agents/reviewer.md b66f73a39afdfe7f6162b6e233779c094adaf13e
 file agentic-defaults .claude/agents/security-reviewer.md f663dec7eaca53717a7152cc8023592213cda223
 file agentic-defaults .claude/agents/tester.md 585c29d7d17a9e2aec6d13176c9886384b1c3601
 file agentic-defaults .claude/skills/commits-and-prs/SKILL.md 4641a52c2a19b8cbaedd92471ec5058621162ad6
 file agentic-defaults .claude/skills/context-md/SKILL.md c21916c07d8407cdf4a9bfc69dcc14f190528163
-file agentic-defaults .claude/skills/context-md/check.sh 6935403f40dac2fe8b3f6457b2c5f8a157ec9b19
+file agentic-defaults .claude/skills/context-md/check.sh 9d2d5eddcdfe5ef2a02e37db30075fe4ba897ae6
 file agentic-defaults .claude/skills/context-md/template.md 71329d58f77de8140e231e2f8db38ca91bcecc3f
 file agentic-defaults .claude/skills/debugging/SKILL.md 1276b8673e5f3f769722e246420e1b08082e3856
 file agentic-defaults .claude/skills/diagrams/SKILL.md e9a52a6a487142251a95c2d3d030183bf7218048
@@ -24,8 +24,8 @@ file agentic-defaults .claude/skills/implementation/SKILL.md 79d6df7f0e1ba9a3d71
 file agentic-defaults .claude/skills/plan-task/SKILL.md 4712079ade9902ce5585aacc742886d442f19fc6
 file agentic-defaults .claude/skills/project-profile/SKILL.md bf2a0eb668ec99f57ff47ed5d1b9b5cc9cd15022
 file agentic-defaults .claude/skills/project-scan/Makefile.template 768dac7abc2202bcbbd57e80da92452ebe99ab9b
-file agentic-defaults .claude/skills/project-scan/SKILL.md cb3f1cdcdb919b5bd3ec0980f0de2e26cf1701c7
-file agentic-defaults .claude/skills/project-scan/survey.sh e43f3a645cacc1e7a4e21a4c306b8c67c1d18cd5
+file agentic-defaults .claude/skills/project-scan/SKILL.md e17e2bd0c4432f768e2b2e697eb2404279036ca7
+file agentic-defaults .claude/skills/project-scan/survey.sh 18267ee749413715b9a186c33a9d320dc65be351
 file agentic-defaults .claude/skills/research/SKILL.md 57606d1571230a764947acbcf8127cf0dc581994
 file agentic-defaults .claude/skills/review-change/SKILL.md 7c4c5b503934366594d4d768a9778b62b16e9967
 file agentic-defaults .claude/skills/run-plan/SKILL.md 8c6dfbb45e55168d5e5fc3a8cbca88606707b4e5
@@ -37,5 +37,5 @@ file agentic-defaults .claude/skills/tdd/SKILL.md 4eee36c658346fd539877673769daf
 file agentic-defaults .github/hooks/context-check.json cec1cddfaaed0c46361b4d85ed74430be9016e66
 file agentic-defaults .local_context/.gitignore df90fb6a6b2efd527f157e12d77bc2a9b2df8267
 file agentic-defaults .local_context/README.md ec0170479c699722c702f300567bde2cc07e2058
-file agentic-defaults AGENTS.md 0f14809c8715c863157833b3bcad6d35a27d5541
+file agentic-defaults AGENTS.md b54d79b53012f65f81497ffb70c3610879f436a3
 file agentic-defaults CLAUDE.md 43c994c2d3617f947bcb5adf1933e21dabe46bb5
