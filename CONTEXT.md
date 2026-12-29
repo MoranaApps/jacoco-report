@@ -703,6 +703,9 @@ service is needed.
     result or outputs.
 - `pr_comment_generator.py` must stay under pylint's `max-module-lines=1000` (`.pylintrc`). Cut and body logic
   lives in `generator/report_body.py`; add new body/cut code there, not in `pr_comment_generator.py`.
+- Both changed-files tables use `_changed_file_link` to hash the PR path from
+  `EvaluatedReportCoverage.changed_file_paths`. Fall back to the report key when no path is known.
+  Keep baseline comparisons keyed by the report key. A file can have a PR path without any uncovered lines.
 - Changed-lines in the comment and job summary (`pr_comment_generator.py`, `report_body.py`):
   - Shown only when `metric` is in `CHANGED_LINES_METRICS` (`utils/constants.py`: `instruction`, `branch`, `line`).
     Otherwise no column, no row, no note.

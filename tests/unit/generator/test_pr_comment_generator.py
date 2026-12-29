@@ -1,5 +1,6 @@
 import collections
 from dataclasses import replace
+import hashlib
 import logging
 import re
 from typing import cast
@@ -1757,6 +1758,32 @@ def test_run_link_uses_server_url(mock_github, test_evaluator, mocker: MockerFix
     assert "Run [42](https://ghes.example.com/owner/repo/actions/runs/42) · Event:" in body
     assert "https://github.com/owner/repo" not in body
     assert GENERATED_BY_LINE in body
+
+
+@pytest.mark.parametrize("with_baseline", [False, True])
+@pytest.mark.parametrize("pr_path", ["module/src/main/java/pkg/Foo.java", "pkg/Foo.java", None])
+def test_changed_file_link_uses_matched_path(
+    mock_github, make_file_coverage, make_report_file_coverage, pr_path, with_baseline
+):
+    """Even a file with no uncovered lines links to its path in the pull request."""
+    key = "pkg/Foo.java"
+    file = replace(
+        make_file_coverage(file_name="Foo.java", file_path="pkg"),
+        pr_path=pr_path,
+        changed_lines=frozenset({1}) if pr_path else None,
+    )
+    report = make_report_file_coverage(changed_files_coverage={key: file})
+    evaluator = CoverageEvaluator([report], 0.0, 0.0)
+    evaluator.evaluate()
+    generator = PRCommentGenerator(mock_github, evaluator, evaluator if with_baseline else None, 1)
+    generator.github_repository = "owner/repo"
+    if with_baseline:
+        table = generator.generate_changed_files_table_with_baseline("pass", "fail")
+    else:
+        table = generator.generate_changed_files_table_without_baseline("pass", "fail")
+
+    digest = hashlib.sha256((pr_path or key).encode("utf-8")).hexdigest()
+    assert f"/owner/repo/pull/1/files#diff-{digest})" in table
 
 
 def test_changed_file_link_uses_server_url(mock_github, test_evaluator, mocker: MockerFixture, monkeypatch):

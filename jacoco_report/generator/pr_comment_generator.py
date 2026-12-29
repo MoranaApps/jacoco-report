@@ -751,6 +751,14 @@ class PRCommentGenerator:
     # | `src/main/java/com/example/File2.java`         | 70.5%    | 80%       | -1.0%      | ❌      |
     # | `src/main/java/com/example/File3.java`         | 82.1%    | 80%       | +2.7%      | ✅      |
 
+    def _changed_file_link(self, coverage: EvaluatedReportCoverage, file_key: str) -> str:
+        """Link the file name to the diff of the matched repository path."""
+        filename = _escape_md_link_text(os.path.basename(file_key))
+        path = coverage.changed_file_paths.get(file_key, file_key)
+        file_hash = hashlib.sha256(path.encode("utf-8")).hexdigest()
+        url = f"{self.github_server_url}/{self.github_repository}/pull/{self.pr_number}/files#diff-{file_hash}"
+        return f"[{filename}]({url})"
+
     def generate_changed_files_table_without_baseline(
         self, p: str, f: str, evaluated_reports_coverage: Optional[dict[str, EvaluatedReportCoverage]] = None
     ) -> str:
@@ -771,11 +779,7 @@ class PRCommentGenerator:
         for ecr_key in evaluated_reports_coverage.keys():
             ecr = evaluated_reports_coverage[ecr_key]
             for file_key in ecr.changed_files_coverage_reached.keys():
-                filename = _escape_md_link_text(os.path.basename(file_key))
-                file_hash = hashlib.sha256(file_key.encode("utf-8")).hexdigest()
-                file_as_link_to_diff = (
-                    f"{self.github_server_url}/{self.github_repository}/pull/{self.pr_number}/files#diff-{file_hash}"
-                )
+                link = self._changed_file_link(ecr, file_key)
                 cells = [
                     f"{ecr.changed_files_coverage_reached[file_key]}%",
                     *_file_changed_lines_cells(ecr, file_key),
@@ -783,7 +787,7 @@ class PRCommentGenerator:
                     f"{ecr.thresholds.per_changed_file}%",
                     p if ecr.changed_files_passed[file_key] else f,
                 ]
-                lines.append(f"\n| [{filename}]({file_as_link_to_diff}) | {' | '.join(cells)} |")
+                lines.append(f"\n| {link} | {' | '.join(cells)} |")
 
         if len(lines) > 0:
             lines.sort()
@@ -859,11 +863,7 @@ class PRCommentGenerator:
             curr_erc = evaluated_reports_coverage[ecr_key]
             bs_erc = baseline.find_baseline_report(curr_erc)
             for file_key in curr_erc.changed_files_coverage_reached.keys():
-                filename = _escape_md_link_text(os.path.basename(file_key))
-                file_hash = hashlib.sha256(file_key.encode("utf-8")).hexdigest()
-                file_as_link_to_diff = (
-                    f"{self.github_server_url}/{self.github_repository}/pull/{self.pr_number}/files#diff-{file_hash}"
-                )
+                link = self._changed_file_link(curr_erc, file_key)
 
                 if bs_erc is None or file_key not in bs_erc.changed_files_coverage_reached:
                     diff = 0.0
@@ -881,7 +881,7 @@ class PRCommentGenerator:
                     f"{'+' if diff > 0.001 else ''}{round(diff, 2)}%",
                     p if curr_erc.changed_files_passed[file_key] else f,
                 ]
-                lines.append(f"\n| [{filename}]({file_as_link_to_diff}) | {' | '.join(cells)} |")
+                lines.append(f"\n| {link} | {' | '.join(cells)} |")
 
         if len(lines) > 0:
             lines.sort()
