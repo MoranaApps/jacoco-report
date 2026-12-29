@@ -48,6 +48,8 @@ class EvaluatedReportCoverage:
         # per each changed file data
         self.changed_files_passed: dict[str, bool] = {}
         self.changed_files_coverage_reached: dict[str, float] = {}
+        # Link targets for the comment and job summary. Coverage stays keyed by the report.
+        self.changed_file_paths: dict[str, str] = {}
 
         # Flag: True if original report had changed files but all were filtered (zero metric weight or not measured)
         self.had_changed_files_before_filtering: bool = False
@@ -96,6 +98,7 @@ class EvaluatedReportCoverage:
 
         clone.changed_files_passed = dict(self.changed_files_passed)
         clone.changed_files_coverage_reached = dict(self.changed_files_coverage_reached)
+        clone.changed_file_paths = dict(self.changed_file_paths)
         clone.had_changed_files_before_filtering = self.had_changed_files_before_filtering
         clone.changed_lines = self.changed_lines.clone()
         return clone

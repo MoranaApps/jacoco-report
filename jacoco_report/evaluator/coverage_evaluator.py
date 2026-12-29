@@ -215,6 +215,8 @@ class CoverageEvaluator:
                 metric
             )
             evaluated_coverage.avg_changed_files_coverage.append(mi, co)
+            if changed_file_coverage.pr_path is not None:
+                evaluated_coverage.changed_file_paths[key] = changed_file_coverage.pr_path
             self._add_changed_lines(evaluated_coverage, key, changed_file_coverage, metric)
         return added
 
